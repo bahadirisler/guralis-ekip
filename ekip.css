@@ -22,6 +22,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 /* Bölüm ve durum renkleri: GURALIS Pro Mobil ile aynı değerler (1.2.0). --bz zemin, --by yazı; her çift okunur */
 [data-b=teklif]{--bz:#E4EAFA;--by:#2C4594}[data-b=musteri]{--bz:#F1E8DD;--by:#6B4E2E}[data-b=tahsilat]{--bz:#DDF1E3;--by:#1D6B3C}[data-b=tasarim]{--bz:#ECE5FB;--by:#5B3FA8}[data-b=imalat]{--bz:#D8EFF3;--by:#0B5F70}[data-b=servis]{--bz:#FBE3EE;--by:#9C2560}[data-b=dosya]{--bz:#EDF1D5;--by:#535F12}[data-b=gorsel]{--bz:#DCEFFA;--by:#0F5E8C}[data-b=kategori]{--bz:#E9ECF1;--by:#475467}
 [data-b=kritik]{--bz:#FCE4DC;--by:#8A2A0C}[data-b=dikkat]{--bz:#FEF0C7;--by:#7A4A06}[data-b=bilgi]{--bz:#E3EEF9;--by:#1D4E89}[data-b=iyi]{--bz:#DDF3EA;--by:#14532D}[data-b=pasif]{--bz:#E5E7EB;--by:#374151}
+/* Sade renkler (1.2.1): kart bantları sırayla iki tondan birini alır; canlı renk yalnız durum içindir. Tonlar GURALIS Pro Mobil ile aynıdır */
+:root{--k1z:#E9EDF7;--k1y:#263A78;--k2z:#F1F3F6;--k2y:#3E4A60}
+.p[data-b],.grup[data-b=imalat]{--bz:var(--k1z);--by:var(--k1y)}
+.p[data-b]:nth-of-type(even),.grup:is([data-b=dosya],[data-b=pasif]){--bz:var(--k2z);--by:var(--k2y)}
 .ust{background:var(--ust);color:#fff;padding:calc(var(--sa) + 8px) 12px 36px}
 .ust-ik{width:40px;height:40px;border-radius:12px;background:var(--bz);color:var(--by);display:grid;place-items:center;flex:none}
 .ust-ad{flex:1;min-width:0}
