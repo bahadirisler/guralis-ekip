@@ -16,14 +16,68 @@ export const tarih = (g) => (/^\d{4}-\d\d-\d\d/.test(g || '') ? g.slice(8, 10) +
 export const zaman = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : `${iki(d.getDate())}.${iki(d.getMonth() + 1)}.${d.getFullYear()} ${iki(d.getHours())}:${iki(d.getMinutes())}`; };
 export const kalan = (k) => (k == null ? '' : k > 14 ? Math.floor(k / 7) + ' hafta kaldı' : k > 0 ? k + ' gün kaldı' : k === 0 ? 'Bugün teslim' : -k + ' gün geçti');
 // Makine hangi başlığın altında: atölyenin sırasıyla
-export const IM_GRUP = [['imalatta', 'İmalatta', 'b-info'], ['hazir', 'İmalata hazır', 'b-ok'], ['bekler', 'Tasarım bekleniyor', 'b-warn'], ['bosta', 'Başlanmadı', 'b-off'], ['bitti', 'Bitti, teslim bekliyor', 'b-ok'], ['iptal', 'İptal edildi', 'b-off']];
-export function imGrup(m) { const i = m.isEmri; return i && i.iptal ? 'iptal' : m.durum === 'imalatta' || m.durum === 'bitti' ? m.durum : !i ? 'bosta' : i.tasarimHazir ? 'hazir' : 'bekler'; }
+export const IM_GRUP = [   // teslim edilenler yalnız süzgeçle istenince gelir
+  ['imalatta', 'İmalatta', 'b-info'], ['hazir', 'İmalata hazır', 'b-ok'], ['bekler', 'Tasarım bekleniyor', 'b-warn'], ['bosta', 'Başlanmadı', 'b-off'], ['bitti', 'Bitti, teslim bekliyor', 'b-ok'], ['iptal', 'İptal edildi', 'b-off'], ['teslim', 'Teslim edildi', 'b-ok']];
+export function imGrup(m) { const i = m.isEmri; return m.durum === 'teslim' ? 'teslim' : i && i.iptal ? 'iptal' : m.durum === 'imalatta' || m.durum === 'bitti' ? m.durum : !i ? 'bosta' : i.tasarimHazir ? 'hazir' : 'bekler'; }
 export const TS_GRUP = [['bekliyor', 'Bekliyor', 'b-warn'], ['tasarimda', 'Tasarımda', 'b-info'], ['hazir', 'Tasarımı hazır', 'b-ok'], ['biten', 'İmalatı biten', 'b-off'], ['iptal', 'İptal edildi', 'b-off']];
 export const tsGrup = (s) => (s.durum === 'iptal' ? 'iptal' : s.imalatBitti || s.teslimEdildi ? 'biten' : s.durum);
 // Teslimi yakın olan üstte; tarihi olmayan en altta
-const onc = (x) => (x.oncelik && x.oncelik.derece ? -x.oncelik.derece : 0), tes = (x) => (x.hesap && x.hesap.teslimTarih) || '9999';
-export const sirala = (l) => [...l].sort((a, b) => onc(a) - onc(b) || tes(a).localeCompare(tes(b)) || String(a.firma || a.musteri || '').localeCompare(String(b.firma || b.musteri || ''), 'tr') || String(a.ad || a.no).localeCompare(String(b.ad || b.no), 'tr', { numeric: true }));
-export const makineYazi = (m) => [m.firma, m.proje, m.ad, m.tip, m.tasarimNo, m.seriNo, m.siparisNo, m.isEmriNo, m.not].join(' ');
+// (teslim edilenlerde en son teslim üstte). Önceliği Pro verir; sırası bilgisayardaki Ekip ile aynı
+export const ONC = { acil: ['Acil', 0, 'b-err'], oncelikli: ['Öncelikli', 1, 'b-warn'], normal: ['Normal', 2, ''], bekler: ['Bekleyebilir', 3, 'b-off'] };
+export const oncDerece = (x) => (x.oncelik && ONC[x.oncelik.derece] ? x.oncelik.derece : 'normal');
+const onc = (x) => ONC[oncDerece(x)][1], tes = (x) => (x.hesap && x.hesap.teslimTarih) || '9999';
+export const sirala = (l) => [...l].sort((a, b) => onc(a) - onc(b) || (a.durum === 'teslim' && b.durum === 'teslim' ? String(b.teslimEdildi || '').localeCompare(String(a.teslimEdildi || '')) : 0) || tes(a).localeCompare(tes(b)) || String(a.firma || a.musteri || '').localeCompare(String(b.firma || b.musteri || ''), 'tr') || String(a.ad || a.no).localeCompare(String(b.ad || b.no), 'tr', { numeric: true }));
+export const makineYazi = (m) => [m.firma, m.proje, m.ad, m.tip, m.tasarimNo, m.seriNo, m.teklifNo, m.siparisNo, m.isEmriNo, m.not, ...(m.revizyon ? ['revizyon', m.revizyon.no, m.revizyon.seriNo, m.revizyon.ad, m.revizyon.tasarimNo] : []), ...(m.isler || []).map((x) => [x.revizyon, x.aciklama, x.yapilan, x.parcalar].join(' '))].join(' ');
 export const isYazi = (s) => [s.musteri, s.proje, s.no, s.teklifNo, s.siparisNo, s.tasarimNo].join(' ');
 export const ACILIR = { pdf: 1, jpg: 1, jpeg: 1, png: 1, webp: 1, txt: 1, csv: 1 };
+
+/* ---- İmalat listesinin süzgeçleri ve kopya makine grupları: bilgisayardaki Ekip ile aynı (GURALIS Pro ekip/public/ekip.js; test karşılaştırır) ---- */
+export const IM_DURUM = [['', 'Teslim edilmeyenler'], ['bitmeyen', 'İmalatı bitmeyenler'], ['baslanmadi', 'Başlanmadı'], ['imalatta', 'İmalatta'], ['biten', 'İmalatı bitenler'], ['bitti', 'Bitti, teslim bekliyor'], ['teslim', 'Teslim edildi'], ['hepsi', 'Tüm makineler']];
+export const TESLIMLI = ['biten', 'teslim', 'hepsi'];   // teslim edilenleri de isteyen seçimler
+const bittiMi = (m) => m.durum === 'bitti' || m.durum === 'teslim';
+export const durumUyar = (m, k) => (k === 'hepsi' ? true : k === '' ? m.durum !== 'teslim' : k === 'bitmeyen' ? !bittiMi(m) : k === 'biten' ? bittiMi(m) : m.durum === k);
+export const yaklasan = (m) => !!m.hesap && m.hesap.teslimKalan != null && m.hesap.teslimKalan <= 14;
+export const servisAcik = (m) => (m.isOzet || {}).acik > 0;
+const kucuk = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr'), SAYAC = /\s*\(\s*(\d+)\s*\/\s*(\d+)\s*\)\s*$/;
+export const tabanAd = (ad) => String(ad || '').replace(SAYAC, '').replace(/\s+/g, ' ').trim();
+const sayac = (ad) => { const r = SAYAC.exec(String(ad || '')); return r ? Number(r[1]) : null; };
+export function kopyaAnahtar(m) {
+  const h = m.hesap || {}, sy = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
+  return JSON.stringify([m.revizyon ? 'r:' + m.revizyon.no : m.grup || 'e:' + kucuk(m.firma), kucuk(tabanAd(m.ad)), kucuk(m.tip), (m.secenekler || []).map(kucuk).sort(),
+    sy(m.dikmeBoyu), kucuk(m.mekik), kucuk(m.teker), sy(m.kapasite), m.durum || '', h.teslimTarih || '', m.durum === 'teslim' ? m.teslimEdildi || '' : '', oncDerece(m)]);
+}
+const seriKarsi = (a, b) => String(a || '').localeCompare(String(b || ''), 'tr', { numeric: true });
+const uyeSirala = (l) => l.map((m, i) => ({ m, i, s: sayac(m.ad) })).sort((a, b) => (a.s == null) - (b.s == null) || (a.s || 0) - (b.s || 0) || (!a.m.seriNo) - (!b.m.seriNo) || seriKarsi(a.m.seriNo, b.m.seriNo) || a.i - b.i).map((x) => x.m);
+export function grupla(l) {
+  const say = new Map(), anah = l.map((m) => { const k = kopyaAnahtar(m); say.set(k, (say.get(k) || 0) + 1); return k; }), out = [], g = new Map();
+  l.forEach((m, i) => { const k = anah[i]; if (say.get(k) < 2) return out.push({ tur: 'tek', m }); if (!g.has(k)) { const x = { tur: 'grup', anahtar: k, uyeler: [] }; g.set(k, x); out.push(x); } return g.get(k).uyeler.push(m); });
+  for (const x of g.values()) x.uyeler = uyeSirala(x.uyeler); return out;
+}
+// Revizyon işinin satırında asıl makinenin numaraları gösterilir
+export const seriGoster = (m) => (m.revizyon ? m.revizyon.seriNo : m.seriNo) || '', tasarimGoster = (m) => m.tasarimNo || (m.revizyon && m.revizyon.tasarimNo) || '';
+export function seriOzet(l) { const s = l.map((m) => String(seriGoster(m)).trim()).filter(Boolean).sort(seriKarsi); return !s.length ? '' : s.length < l.length ? `${s.length}/${l.length} seri nolu` : s[0] === s.at(-1) ? s[0] : `${s[0]} … ${s.at(-1)}`; }
+
+/* ---- Makine kartında yazılan alanlar. Kimin neyi yazabildiğine merkez karar verir; buradaki liste yalnız formu çizer (test: lib/makine.js EKIP_ALANLAR ile aynı) ---- */
+export const ALAN = {
+  seriNo: { ad: 'Seri no (S/N)', en: 40 }, tip: { ad: 'Tip', sec: 'tipler' }, secenekler: { ad: 'Seçenekler' }, dikmeBoyu: { ad: 'Dikme boyu (mm)', sayi: 1 }, kapasite: { ad: 'Kapasite (kg)', sayi: 1 },
+  mekik: { ad: 'Mekik', sec: ['Kısa', 'Orta', 'Uzun', 'Yok'] }, teker: { ad: 'Teker', sec: ['Sabit', 'Sarhoş', 'Yok'] }, not: { ad: 'Not', en: 1000 },
+  aku: { ad: 'Akü (tip / kapasite)', en: 40, liste: 'akular', ornek: 'Ör. 24V 20Ah' }, akuAdet: { ad: 'Akü adedi', sayi: 1 }, akuNot: { ad: 'Akü notu', en: 300, ornek: 'Seri no, üretim tarihi…' }, sarj: { ad: 'Şarj cihazı', en: 60, liste: 'sarjlar', ornek: 'Model' }, sarjTip: { ad: 'Şarj cihazı tipi', sec: ['Dahili', 'Harici'] },
+};
+// Geçmiş satırlarındaki alan adları (lib/makine.js ALAN_AD ile aynı)
+export const ALAN_AD = { ad: 'Makine adı', seriNo: 'Seri no', tip: 'Tip', secenekler: 'Seçenekler', dikmeBoyu: 'Dikme boyu', kapasite: 'Kapasite', mekik: 'Mekik', teker: 'Teker', tasarimNo: 'Tasarım no', isTuru: 'İş türü', nakliye: 'Nakliye', not: 'Not', planTeslim: 'Planlanan teslim', siparisTarih: 'Sipariş tarihi', aku: 'Akü', akuAdet: 'Akü adedi', akuNot: 'Akü notu', sarj: 'Şarj cihazı', sarjTip: 'Şarj cihazı tipi' };
+export const IS_TUR = { revizyon: 'Revizyon', ariza: 'Arıza', bakim: 'Bakım', kurulum: 'Kurulum / eğitim', diger: 'Diğer' };
+// Kutudaki yazı → merkeze gidecek değer; anlaşılmayan yazıda hata verir
+export function alanOku(a, v) {
+  if (a === 'secenekler') return v; const s = String(v ?? '').trim(); if (a === 'seriNo') return s.replace(/\s+/g, '');
+  if (a === 'dikmeBoyu' || a === 'kapasite') { if (s && !/^\d[\d.]*$/.test(s)) throw new Error(`${ALAN_AD[a]} için bir sayı yazın.`); return s ? Number(s.replace(/\./g, '')) : null; }
+  if (a === 'akuAdet') { if (s && !/^\d{1,2}$/.test(s)) throw new Error('Akü adedi 0–99 arasında olmalı.'); return s ? Number(s) : null; }
+  return s;
+}
+const ayni = (a, x, y) => (a === 'secenekler' ? JSON.stringify([...(x || [])].sort()) === JSON.stringify([...(y || [])].sort()) : (x ?? '') === (y ?? ''));
+// Kayıttan farklı alanların adları (okunamayan yazı da farklı sayılır) ve gönderilecek değerleri
+export const kirli = (m, form) => Object.keys(form || {}).filter((a) => { try { return !ayni(a, m[a], alanOku(a, form[a])); } catch { return true; } });
+export const alanlar = (m, form) => Object.fromEntries(kirli(m, form).map((a) => [a, alanOku(a, form[a])]));
+// Eklenebilen dosyalar (lib/makine.js EK_UZANTI ile aynı). Boyut: telefondan gönderilebilen en büyük dosya (merkeze 10 MB yaklaşık bir dakikada gider)
+export const EK_UZANTI = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'pdf', 'docx', 'xlsx', 'dwg', 'dxf', 'step', 'stp', 'zip'], EK_SINIR = 10 * 1024 * 1024;
+export const boyutYaz = (n) => (!n ? '' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB');
 export const uzanti = (ad) => (/\.([a-z0-9]{1,6})$/i.exec(ad || '') || ['', ''])[1].toLowerCase();
