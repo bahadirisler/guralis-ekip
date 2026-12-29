@@ -57,6 +57,17 @@ export function grupla(l) {
 export const seriGoster = (m) => (m.revizyon ? m.revizyon.seriNo : m.seriNo) || '', tasarimGoster = (m) => m.tasarimNo || (m.revizyon && m.revizyon.tasarimNo) || '';
 export function seriOzet(l) { const s = l.map((m) => String(seriGoster(m)).trim()).filter(Boolean).sort(seriKarsi); return !s.length ? '' : s.length < l.length ? `${s.length}/${l.length} seri nolu` : s[0] === s.at(-1) ? s[0] : `${s[0]} … ${s.at(-1)}`; }
 
+/* Tasarım listesi: aynı siparişin iş emirleri (…-T1, …-T2) tek satırda. Kural bilgisayardaki Ekip ile aynı (tsGrupla; test karşılaştırır) */
+export const tsTaban = (no) => String(no || '').replace(/-T\d+$/, ''), tsSiraNo = (no) => { const m = /-T(\d+)$/.exec(String(no || '')); return m ? Number(m[1]) : 0; };
+export function tsGrupla(l) {
+  const out = [], g = new Map(); for (const s of l) { const k = tsTaban(s.no); if (g.has(k)) g.get(k).uyeler.push(s); else { const x = { k, uyeler: [s] }; g.set(k, x); out.push(x); } }
+  for (const x of out) x.uyeler.sort((a, b) => tsSiraNo(a.no) - tsSiraNo(b.no)); return out;
+}
+export function noOzet(l) { const s = [...new Set(l.map((x) => String(x || '').trim()).filter(Boolean))].sort(seriKarsi); return s.length < 2 ? s[0] || '' : `${s[0]} … ${s.at(-1)}`; }
+
+/* ---- Bölüm renkleri: GURALIS Pro Mobil ile aynı değerler (ekip.css [data-b]). Liste başlığının rengi işin durumudur ---- */
+export const DURUM_RENK = { imalatta: 'bilgi', hazir: 'iyi', bekler: 'dikkat', bosta: 'pasif', bitti: 'imalat', iptal: 'kritik', teslim: 'dosya', bekliyor: 'dikkat', tasarimda: 'bilgi', biten: 'pasif' };
+
 /* ---- Makine kartında yazılan alanlar. Kimin neyi yazabildiğine merkez karar verir; buradaki liste yalnız formu çizer (test: lib/makine.js EKIP_ALANLAR ile aynı) ---- */
 export const ALAN = {
   seriNo: { ad: 'Seri no (S/N)', en: 40 }, tip: { ad: 'Tip', sec: 'tipler' }, secenekler: { ad: 'Seçenekler' }, dikmeBoyu: { ad: 'Dikme boyu (mm)', sayi: 1 }, kapasite: { ad: 'Kapasite (kg)', sayi: 1 },
