@@ -44,7 +44,7 @@ const sayac = (ad) => { const r = SAYAC.exec(String(ad || '')); return r ? Numbe
 export function kopyaAnahtar(m) {
   const h = m.hesap || {}, sy = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
   return JSON.stringify([m.revizyon ? 'r:' + m.revizyon.no : m.grup || 'e:' + kucuk(m.firma), kucuk(tabanAd(m.ad)), kucuk(m.tip), (m.secenekler || []).map(kucuk).sort(),
-    sy(m.dikmeBoyu), kucuk(m.mekik), kucuk(m.teker), sy(m.kapasite), m.durum || '', h.teslimTarih || '', m.durum === 'teslim' ? m.teslimEdildi || '' : '', oncDerece(m)]);
+    sy(m.dikme && m.dikme.var === false ? null : m.dikmeBoyu), sy(m.vida && m.vida.var ? m.vidaBoyu : null), kucuk(m.mekik), kucuk(m.teker), sy(m.kapasite), m.durum || '', h.teslimTarih || '', m.durum === 'teslim' ? m.teslimEdildi || '' : '', oncDerece(m)]);
 }
 const seriKarsi = (a, b) => String(a || '').localeCompare(String(b || ''), 'tr', { numeric: true });
 const uyeSirala = (l) => l.map((m, i) => ({ m, i, s: sayac(m.ad) })).sort((a, b) => (a.s == null) - (b.s == null) || (a.s || 0) - (b.s || 0) || (!a.m.seriNo) - (!b.m.seriNo) || seriKarsi(a.m.seriNo, b.m.seriNo) || a.i - b.i).map((x) => x.m);
@@ -70,17 +70,17 @@ export const DURUM_RENK = { imalatta: 'bilgi', hazir: 'iyi', bekler: 'dikkat', b
 
 /* ---- Makine kartında yazılan alanlar. Kimin neyi yazabildiğine merkez karar verir; buradaki liste yalnız formu çizer (test: lib/makine.js EKIP_ALANLAR ile aynı) ---- */
 export const ALAN = {
-  seriNo: { ad: 'Seri no (S/N)', en: 40 }, tip: { ad: 'Tip', sec: 'tipler' }, secenekler: { ad: 'Seçenekler' }, dikmeBoyu: { ad: 'Dikme boyu (mm)', sayi: 1 }, kapasite: { ad: 'Kapasite (kg)', sayi: 1 },
+  seriNo: { ad: 'Seri no (S/N)', en: 40 }, tip: { ad: 'Tip', sec: 'tipler' }, secenekler: { ad: 'Seçenekler' }, dikmeBoyu: { ad: 'Dikme boyu (mm)', sayi: 1 }, vidaBoyu: { ad: 'Vida boyu (mm)', sayi: 1 }, vidaSiparis: { ad: 'Vida siparişi' }, kapasite: { ad: 'Kapasite (kg)', sayi: 1 },
   mekik: { ad: 'Mekik', sec: ['Kısa', 'Orta', 'Uzun', 'Yok'] }, teker: { ad: 'Teker', sec: ['Sabit', 'Sarhoş', 'Yok'] }, not: { ad: 'Not', en: 1000 },
   aku: { ad: 'Akü (tip / kapasite)', en: 40, liste: 'akular', ornek: 'Ör. 24V 20Ah' }, akuAdet: { ad: 'Akü adedi', sayi: 1 }, akuNot: { ad: 'Akü notu', en: 300, ornek: 'Seri no, üretim tarihi…' }, sarj: { ad: 'Şarj cihazı', en: 60, liste: 'sarjlar', ornek: 'Model' }, sarjTip: { ad: 'Şarj cihazı tipi', sec: ['Dahili', 'Harici'] },
 };
 // Geçmiş satırlarındaki alan adları (lib/makine.js ALAN_AD ile aynı)
-export const ALAN_AD = { ad: 'Makine adı', seriNo: 'Seri no', tip: 'Tip', secenekler: 'Seçenekler', dikmeBoyu: 'Dikme boyu', kapasite: 'Kapasite', mekik: 'Mekik', teker: 'Teker', tasarimNo: 'Tasarım no', isTuru: 'İş türü', nakliye: 'Nakliye', not: 'Not', planTeslim: 'Planlanan teslim', siparisTarih: 'Sipariş tarihi', aku: 'Akü', akuAdet: 'Akü adedi', akuNot: 'Akü notu', sarj: 'Şarj cihazı', sarjTip: 'Şarj cihazı tipi' };
+export const ALAN_AD = { ad: 'Makine adı', seriNo: 'Seri no', tip: 'Tip', secenekler: 'Seçenekler', dikmeBoyu: 'Dikme boyu', vidaBoyu: 'Vida boyu', vidaSiparis: 'Vida siparişi', kapasite: 'Kapasite', mekik: 'Mekik', teker: 'Teker', tasarimNo: 'Tasarım no', isTuru: 'İş türü', nakliye: 'Nakliye', not: 'Not', planTeslim: 'Planlanan teslim', siparisTarih: 'Sipariş tarihi', aku: 'Akü', akuAdet: 'Akü adedi', akuNot: 'Akü notu', sarj: 'Şarj cihazı', sarjTip: 'Şarj cihazı tipi' };
 export const IS_TUR = { revizyon: 'Revizyon', ariza: 'Arıza', bakim: 'Bakım', kurulum: 'Kurulum / eğitim', diger: 'Diğer' };
 // Kutudaki yazı → merkeze gidecek değer; anlaşılmayan yazıda hata verir
 export function alanOku(a, v) {
   if (a === 'secenekler') return v; const s = String(v ?? '').trim(); if (a === 'seriNo') return s.replace(/\s+/g, '');
-  if (a === 'dikmeBoyu' || a === 'kapasite') { if (s && !/^\d[\d.]*$/.test(s)) throw new Error(`${ALAN_AD[a]} için bir sayı yazın.`); return s ? Number(s.replace(/\./g, '')) : null; }
+  if (['dikmeBoyu', 'vidaBoyu', 'vidaSiparis', 'kapasite'].includes(a)) { if (s && !/^\d[\d.]*$/.test(s)) throw new Error(`${ALAN_AD[a]} için bir sayı yazın.`); return s ? Number(s.replace(/\./g, '')) : null; }
   if (a === 'akuAdet') { if (s && !/^\d{1,2}$/.test(s)) throw new Error('Akü adedi 0–99 arasında olmalı.'); return s ? Number(s) : null; }
   return s;
 }
