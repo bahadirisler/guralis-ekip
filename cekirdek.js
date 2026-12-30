@@ -22,8 +22,9 @@ export function imGrup(m) { const i = m.isEmri; return m.durum === 'teslim' ? 't
 // Tasarımı “imalata hazır” olmayan iş İmalat listesinde durmaz (1.5.0). Kuralı merkez hesaplar (Pro lib/makine.js › tasarimBekler); eski pakette iş emrinden okunur
 export const tasarimda = (m) => m.tasarimBekler ?? imGrup(m) === 'bekler';
 export const IM_SAYAC = ['imalatta', 'hazir', 'bitti'];   // üstteki üç sayı
-export const TS_GRUP = [['bekliyor', 'Bekliyor', 'b-warn'], ['tasarimda', 'Tasarımda', 'b-info'], ['hazir', 'Tasarımı hazır', 'b-ok'], ['biten', 'İmalatı biten', 'b-off'], ['iptal', 'İptal edildi', 'b-off']];
-export const tsGrup = (s) => (s.durum === 'iptal' ? 'iptal' : s.imalatBitti || s.teslimEdildi ? 'biten' : s.durum);
+// geri: “imalata hazır” denmiş işte tasarımcının görmediği değişiklik var; bilgisayardaki listeye de geri gelir (1.6.0)
+export const TS_GRUP = [['geri', 'Değişiklikle geri gelen', 'b-warn'], ['bekliyor', 'Bekliyor', 'b-warn'], ['tasarimda', 'Tasarımda', 'b-info'], ['hazir', 'Tasarımı hazır', 'b-ok'], ['biten', 'İmalatı biten', 'b-off'], ['iptal', 'İptal edildi', 'b-off']];
+export const tsGrup = (s) => (s.durum === 'iptal' ? 'iptal' : s.imalatBitti || s.teslimEdildi ? 'biten' : s.durum === 'hazir' && s.degisti ? 'geri' : s.durum);
 // Teslimi yakın olan üstte; tarihi olmayan en altta
 // (teslim edilenlerde en son teslim üstte). Önceliği Pro verir; sırası bilgisayardaki Ekip ile aynı
 export const ONC = { acil: ['Acil', 0, 'b-err'], oncelikli: ['Öncelikli', 1, 'b-warn'], normal: ['Normal', 2, ''], bekler: ['Bekleyebilir', 3, 'b-off'] };
@@ -34,7 +35,7 @@ export const makineYazi = (m) => [m.firma, m.proje, m.ad, m.tip, m.aparat, m.tas
 export const isYazi = (s) => [s.musteri, s.proje, s.no, s.teklifNo, s.siparisNo, s.tasarimNo].join(' ');
 export const ACILIR = { pdf: 1, jpg: 1, jpeg: 1, png: 1, webp: 1, txt: 1, csv: 1 };
 
-/* ---- İmalat listesinin süzgeçleri ve kopya makine grupları: bilgisayardaki Ekip ile aynı (GURALIS Pro ekip/public/ekip.js; test karşılaştırır) ---- */
+/* ---- İmalat listesinin süzgeçleri ve proje satırları (1.6.0: aynı siparişin eş makineleri tek satır, tek kart): bilgisayardaki Ekip ile aynı (GURALIS Pro ekip/public/ekip.js; test karşılaştırır) ---- */
 export const IM_DURUM = [['', 'Teslim edilmeyenler'], ['bitmeyen', 'İmalatı bitmeyenler'], ['baslanmadi', 'Başlanmadı'], ['imalatta', 'İmalatta'], ['biten', 'İmalatı bitenler'], ['bitti', 'Bitti, teslim bekliyor'], ['teslim', 'Teslim edildi'], ['tasarimda', 'Tasarımda olanlar'], ['hepsi', 'Tüm makineler']];
 export const TESLIMLI = ['biten', 'teslim', 'hepsi'];   // teslim edilenleri de isteyen seçimler
 const bittiMi = (m) => m.durum === 'bitti' || m.durum === 'teslim';
@@ -44,18 +45,25 @@ export const servisAcik = (m) => (m.isOzet || {}).acik > 0;
 const kucuk = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr'), SAYAC = /\s*\(\s*(\d+)\s*\/\s*(\d+)\s*\)\s*$/;
 export const tabanAd = (ad) => String(ad || '').replace(SAYAC, '').replace(/\s+/g, ' ').trim();
 const sayac = (ad) => { const r = SAYAC.exec(String(ad || '')); return r ? Number(r[1]) : null; };
+// Farklı ölçü, durum ya da tarih projeyi bölmez; onlar kartın içinde makine makine yazar. Siparişe bağlı olmayan kayıtlar yanlışlıkla birleşmesin diye daha sıkı karşılaştırılır
 export function kopyaAnahtar(m) {
-  const h = m.hesap || {}, sy = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
-  return JSON.stringify([m.revizyon ? 'r:' + m.revizyon.no : m.grup || 'e:' + kucuk(m.firma), kucuk(tabanAd(m.ad)), kucuk(m.tip), kucuk(m.aparat), (m.secenekler || []).map(kucuk).sort(),
-    sy(m.dikme && m.dikme.var === false ? null : m.dikmeBoyu), sy(m.vida && m.vida.var ? m.vidaBoyu : null), kucuk(m.mekik), kucuk(m.teker), sy(m.kapasite), m.durum || '', h.teslimTarih || '', m.durum === 'teslim' ? m.teslimEdildi || '' : '', oncDerece(m), ...(m.tasarimBekler ? [1] : [])]);
+  const n = (SAYAC.exec(String(m.ad || '')) || [])[2], elle = m.revizyon || m.grup ? [] : n ? [m.olusma || '', n] : [m.siparisTarih || '', m.teslimEdildi || '', m.durum === 'teslim', kucuk(m.tasarimNo), m.dikmeBoyu || 0, m.kapasite || 0];
+  return JSON.stringify([m.revizyon ? 'r:' + m.revizyon.no : m.grup || 'e:' + kucuk(m.firma), kucuk(tabanAd(m.ad)), kucuk(m.tip), kucuk(m.aparat), !!m.tasarimBekler, ...elle]);
 }
 const seriKarsi = (a, b) => String(a || '').localeCompare(String(b || ''), 'tr', { numeric: true });
 const uyeSirala = (l) => l.map((m, i) => ({ m, i, s: sayac(m.ad) })).sort((a, b) => (a.s == null) - (b.s == null) || (a.s || 0) - (b.s || 0) || (!a.m.seriNo) - (!b.m.seriNo) || seriKarsi(a.m.seriNo, b.m.seriNo) || a.i - b.i).map((x) => x.m);
-export function grupla(l) {
-  const say = new Map(), anah = l.map((m) => { const k = kopyaAnahtar(m); say.set(k, (say.get(k) || 0) + 1); return k; }), out = [], g = new Map();
-  l.forEach((m, i) => { const k = anah[i]; if (say.get(k) < 2) return out.push({ tur: 'tek', m }); if (!g.has(k)) { const x = { tur: 'grup', anahtar: k, uyeler: [] }; g.set(k, x); out.push(x); } return g.get(k).uyeler.push(m); });
+// l: süzgece uyanlar; hepsi: projenin süzgece uymayan makineleri de sayılsın. → { tur: 'tek', m } | { tur: 'grup', anahtar, uyeler, tum }
+export function grupla(l, hepsi = l) {
+  const t = new Map(), out = [], g = new Map(); for (const m of hepsi) { const k = kopyaAnahtar(m); if (t.has(k)) t.get(k).push(m); else t.set(k, [m]); }
+  for (const m of l) { const k = kopyaAnahtar(m); if ((t.get(k) || []).length < 2) { out.push({ tur: 'tek', m }); continue; } if (!g.has(k)) { const x = { tur: 'grup', anahtar: k, uyeler: [], tum: uyeSirala(t.get(k)) }; g.set(k, x); out.push(x); } g.get(k).uyeler.push(m); }
   for (const x of g.values()) x.uyeler = uyeSirala(x.uyeler); return out;
 }
+// Makinenin projesindeki bütün eş makineler (kendisi dahil), sayaç sırasıyla
+export const esler = (m, hepsi) => { const k = kopyaAnahtar(m); return uyeSirala(hepsi.filter((x) => kopyaAnahtar(x) === k)); };
+export const sirasi = (m, i) => sayac(m.ad) || i + 1;
+// Projenin durduğu başlık: üyelerinin en öndeki durumu; öteki durumlar satırda sayıyla yazar
+export const grupYeri = (l) => IM_GRUP.map(([k]) => k).find((k) => l.some((m) => imGrup(m) === k));
+export const durumSay = (l) => IM_GRUP.map(([k, ad, r]) => [k, l.filter((m) => imGrup(m) === k).length, ad, r]).filter((x) => x[1]);
 // Revizyon işinin satırında asıl makinenin numaraları gösterilir
 export const seriGoster = (m) => (m.revizyon ? m.revizyon.seriNo : m.seriNo) || '', tasarimGoster = (m) => m.tasarimNo || (m.revizyon && m.revizyon.tasarimNo) || '';
 export function seriOzet(l) { const s = l.map((m) => String(seriGoster(m)).trim()).filter(Boolean).sort(seriKarsi); return !s.length ? '' : s.length < l.length ? `${s.length}/${l.length} seri nolu` : s[0] === s.at(-1) ? s[0] : `${s[0]} … ${s.at(-1)}`; }
@@ -69,7 +77,7 @@ export function tsGrupla(l) {
 export function noOzet(l) { const s = [...new Set(l.map((x) => String(x || '').trim()).filter(Boolean))].sort(seriKarsi); return s.length < 2 ? s[0] || '' : `${s[0]} … ${s.at(-1)}`; }
 
 /* ---- Bölüm renkleri: GURALIS Pro Mobil ile aynı değerler (ekip.css [data-b]). Liste başlığının rengi işin durumudur ---- */
-export const DURUM_RENK = { imalatta: 'bilgi', hazir: 'iyi', bekler: 'dikkat', bosta: 'pasif', bitti: 'imalat', iptal: 'kritik', teslim: 'dosya', bekliyor: 'dikkat', tasarimda: 'bilgi', biten: 'pasif' };
+export const DURUM_RENK = { geri: 'musteri', imalatta: 'bilgi', hazir: 'iyi', bekler: 'dikkat', bosta: 'pasif', bitti: 'imalat', iptal: 'kritik', teslim: 'dosya', bekliyor: 'dikkat', tasarimda: 'bilgi', biten: 'pasif' };
 
 /* ---- Makine kartında yazılan alanlar. Kimin neyi yazabildiğine merkez karar verir; buradaki liste yalnız formu çizer (test: lib/makine.js EKIP_ALANLAR ile aynı) ---- */
 export const ALAN = {
@@ -98,6 +106,27 @@ const ayni = (a, x, y) => (a === 'secenekler' ? JSON.stringify([...(x || [])].so
 // Kayıttan farklı alanların adları (okunamayan yazı da farklı sayılır) ve gönderilecek değerleri
 export const kirli = (m, form) => Object.keys(form || {}).filter((a) => { try { return !ayni(a, m[a], alanOku(a, form[a])); } catch { return true; } });
 export const alanlar = (m, form) => Object.fromEntries(kirli(m, form).map((a) => [a, alanOku(a, form[a])]));
+/* ---- Proje kartı (1.6.0): ortak bilgi bir kez yazılır, her makineye ayrı kayıt olarak gider. Farklı olabilen bilgiler bilgisayardaki kartla aynıdır (Pro public/makine-secenek.js ProjeKart; test karşılaştırır) ---- */
+export const FARK_ALAN = ['dikmeBoyu', 'vidaBoyu', 'kapasite', 'aku', 'akuAdet', 'akuNot', 'sarj', 'sarjTip', 'mekik', 'teker', 'not'];
+const olur = (m, a) => (a === 'dikmeBoyu' ? !m.dikme || m.dikme.var !== false : a === 'vidaBoyu' ? !!(m.vida && m.vida.var) : true);
+export const farkAlanlari = (l) => FARK_ALAN.filter((a) => l.some((m) => olur(m, a))), tekMi = (l, oku) => new Set(l.map((m) => JSON.stringify(oku(m) ?? ''))).size < 2;
+export const farkliAlanlar = (l) => farkAlanlari(l).filter((a) => !tekMi(l, (m) => m[a]));
+// Kartta gösterilen ortak makine: ilk makine, farklı bilgiler boş (farkli); seçeneklerden yalnız hepsinde olanlar
+export function birlestir(l) {
+  const farkli = new Set(['dikmeBoyu', 'vidaBoyu', 'vidaSiparis', 'kapasite', 'mekik', 'teker', 'not', 'aku', 'akuAdet', 'akuNot', 'sarj', 'sarjTip', 'isTuru', 'nakliye', 'tasarimNo', 'siparisTarih'].filter((a) => !tekMi(l, (m) => m[a]))), m = { ...l[0], ad: tabanAd(l[0].ad), farkli }; for (const a of farkli) m[a] = '';
+  m.secenekler = (l[0].secenekler || []).filter((s) => l.every((x) => (x.secenekler || []).includes(s))); m.secenekFarkli = l.some((x) => (x.secenekler || []).length !== m.secenekler.length);
+  for (const t of ['dikme', 'vida']) m[t] = (l.find((x) => x[t] && x[t].uyari) || l[0])[t]; if (m.vida && m.vida.siparis && !l.every((x) => x.vida && x.vida.siparis)) m.vida = { ...m.vida, siparis: null };
+  m.bekleyen = [...new Set(l.flatMap((x) => x.bekleyen || []))]; m.bilgi = (l.find((x) => x.bilgi) || {}).bilgi; return m;
+}
+const secenekOrtak = (x, once, yeni, Y) => { let r = x.filter((s) => !once.includes(s) || yeni.includes(s)); for (const s of yeni.filter((t) => !once.includes(t))) { const g = Y && Y.gruplar.find((y) => grupta(y, s)); r = g ? grupDegis(Y, r, g.id, s) : [...r.filter((t) => t !== s), s]; } return r; };
+// Ortak karttaki değişiklik → [[makine, gidecek alanlar]]; zaten öyle olan makineye yazılmaz, makinenin farklı seçeneği korunur
+export function ortakYaz(l, m, form, Y) {
+  const a = alanlar(m, form); return l.map((x) => { const y = {}; for (const [k, v] of Object.entries(a)) { const d = k === 'secenekler' ? secenekOrtak(x.secenekler || [], m.secenekler || [], v, Y) : v; if (!ayni(k, x[k], d)) y[k] = d; } return [x, y]; }).filter(([, y]) => Object.keys(y).length);
+}
+// Tek bilgi, makine makine: degerler makinelerle aynı sırada
+export const farkYaz = (l, a, degerler) => l.map((x, i) => [x, alanOku(a, degerler[i])]).filter(([x, d]) => !ayni(a, x[a], d)).map(([x, d]) => [x, { [a]: d }]);
+// Ardışık seri no: merkezin önerdiği ilk numaradan (yıl 2 hane + tip hanesi + sıra) n tane; öneri yoksa boş
+export const seriler = (ilk, n) => { const r = /^(\d{3})(\d{2,})$/.exec(ilk || ''); return Array.from({ length: n }, (_, i) => (r ? r[1] + String(Number(r[2]) + i).padStart(r[2].length, '0') : '')); };
 // Eklenebilen dosyalar (lib/makine.js EK_UZANTI ile aynı). Boyut: telefondan gönderilebilen en büyük dosya (merkeze 10 MB yaklaşık bir dakikada gider)
 export const EK_UZANTI = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'pdf', 'docx', 'xlsx', 'dwg', 'dxf', 'step', 'stp', 'zip'], EK_SINIR = 10 * 1024 * 1024;
 export const boyutYaz = (n) => (!n ? '' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB');
