@@ -27,7 +27,7 @@ export const ONC = { acil: ['Acil', 0, 'b-err'], oncelikli: ['Öncelikli', 1, 'b
 export const oncDerece = (x) => (x.oncelik && ONC[x.oncelik.derece] ? x.oncelik.derece : 'normal');
 const onc = (x) => ONC[oncDerece(x)][1], tes = (x) => (x.hesap && x.hesap.teslimTarih) || '9999';
 export const sirala = (l) => [...l].sort((a, b) => onc(a) - onc(b) || (a.durum === 'teslim' && b.durum === 'teslim' ? String(b.teslimEdildi || '').localeCompare(String(a.teslimEdildi || '')) : 0) || tes(a).localeCompare(tes(b)) || String(a.firma || a.musteri || '').localeCompare(String(b.firma || b.musteri || ''), 'tr') || String(a.ad || a.no).localeCompare(String(b.ad || b.no), 'tr', { numeric: true }));
-export const makineYazi = (m) => [m.firma, m.proje, m.ad, m.tip, m.tasarimNo, m.seriNo, m.teklifNo, m.siparisNo, m.isEmriNo, m.not, ...(m.revizyon ? ['revizyon', m.revizyon.no, m.revizyon.seriNo, m.revizyon.ad, m.revizyon.tasarimNo] : []), ...(m.isler || []).map((x) => [x.revizyon, x.aciklama, x.yapilan, x.parcalar].join(' '))].join(' ');
+export const makineYazi = (m) => [m.firma, m.proje, m.ad, m.tip, m.aparat, m.tasarimNo, m.seriNo, m.teklifNo, m.siparisNo, m.isEmriNo, m.not, ...(m.revizyon ? ['revizyon', m.revizyon.no, m.revizyon.seriNo, m.revizyon.ad, m.revizyon.tasarimNo] : []), ...(m.isler || []).map((x) => [x.revizyon, x.aciklama, x.yapilan, x.parcalar].join(' '))].join(' ');
 export const isYazi = (s) => [s.musteri, s.proje, s.no, s.teklifNo, s.siparisNo, s.tasarimNo].join(' ');
 export const ACILIR = { pdf: 1, jpg: 1, jpeg: 1, png: 1, webp: 1, txt: 1, csv: 1 };
 
@@ -43,7 +43,7 @@ export const tabanAd = (ad) => String(ad || '').replace(SAYAC, '').replace(/\s+/
 const sayac = (ad) => { const r = SAYAC.exec(String(ad || '')); return r ? Number(r[1]) : null; };
 export function kopyaAnahtar(m) {
   const h = m.hesap || {}, sy = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
-  return JSON.stringify([m.revizyon ? 'r:' + m.revizyon.no : m.grup || 'e:' + kucuk(m.firma), kucuk(tabanAd(m.ad)), kucuk(m.tip), (m.secenekler || []).map(kucuk).sort(),
+  return JSON.stringify([m.revizyon ? 'r:' + m.revizyon.no : m.grup || 'e:' + kucuk(m.firma), kucuk(tabanAd(m.ad)), kucuk(m.tip), kucuk(m.aparat), (m.secenekler || []).map(kucuk).sort(),
     sy(m.dikme && m.dikme.var === false ? null : m.dikmeBoyu), sy(m.vida && m.vida.var ? m.vidaBoyu : null), kucuk(m.mekik), kucuk(m.teker), sy(m.kapasite), m.durum || '', h.teslimTarih || '', m.durum === 'teslim' ? m.teslimEdildi || '' : '', oncDerece(m)]);
 }
 const seriKarsi = (a, b) => String(a || '').localeCompare(String(b || ''), 'tr', { numeric: true });
@@ -70,13 +70,20 @@ export const DURUM_RENK = { imalatta: 'bilgi', hazir: 'iyi', bekler: 'dikkat', b
 
 /* ---- Makine kartında yazılan alanlar. Kimin neyi yazabildiğine merkez karar verir; buradaki liste yalnız formu çizer (test: lib/makine.js EKIP_ALANLAR ile aynı) ---- */
 export const ALAN = {
-  seriNo: { ad: 'Seri no (S/N)', en: 40 }, tip: { ad: 'Tip', sec: 'tipler' }, secenekler: { ad: 'Seçenekler' }, dikmeBoyu: { ad: 'Dikme boyu (mm)', sayi: 1 }, vidaBoyu: { ad: 'Vida boyu (mm)', sayi: 1 }, vidaSiparis: { ad: 'Vida siparişi' }, kapasite: { ad: 'Kapasite (kg)', sayi: 1 },
+  seriNo: { ad: 'Seri no (S/N)', en: 40 }, tip: { ad: 'Tip', sec: 'tipler' }, aparat: { ad: 'Aparat', sec: 'aparatlar' }, secenekler: { ad: 'Seçenekler' }, dikmeBoyu: { ad: 'Dikme boyu (mm)', sayi: 1 }, vidaBoyu: { ad: 'Vida boyu (mm)', sayi: 1 }, vidaSiparis: { ad: 'Vida siparişi' }, kapasite: { ad: 'Kapasite (kg)', sayi: 1 },
   mekik: { ad: 'Mekik', sec: ['Kısa', 'Orta', 'Uzun', 'Yok'] }, teker: { ad: 'Teker', sec: ['Sabit', 'Sarhoş', 'Yok'] }, not: { ad: 'Not', en: 1000 },
   aku: { ad: 'Akü (tip / kapasite)', en: 40, liste: 'akular', ornek: 'Ör. 24V 20Ah' }, akuAdet: { ad: 'Akü adedi', sayi: 1 }, akuNot: { ad: 'Akü notu', en: 300, ornek: 'Seri no, üretim tarihi…' }, sarj: { ad: 'Şarj cihazı', en: 60, liste: 'sarjlar', ornek: 'Model' }, sarjTip: { ad: 'Şarj cihazı tipi', sec: ['Dahili', 'Harici'] },
 };
 // Geçmiş satırlarındaki alan adları (lib/makine.js ALAN_AD ile aynı)
-export const ALAN_AD = { ad: 'Makine adı', seriNo: 'Seri no', tip: 'Tip', secenekler: 'Seçenekler', dikmeBoyu: 'Dikme boyu', vidaBoyu: 'Vida boyu', vidaSiparis: 'Vida siparişi', kapasite: 'Kapasite', mekik: 'Mekik', teker: 'Teker', tasarimNo: 'Tasarım no', isTuru: 'İş türü', nakliye: 'Nakliye', not: 'Not', planTeslim: 'Planlanan teslim', siparisTarih: 'Sipariş tarihi', aku: 'Akü', akuAdet: 'Akü adedi', akuNot: 'Akü notu', sarj: 'Şarj cihazı', sarjTip: 'Şarj cihazı tipi' };
+export const ALAN_AD = { ad: 'Makine adı', seriNo: 'Seri no', tip: 'Tip', aparat: 'Aparat', secenekler: 'Seçenekler', dikmeBoyu: 'Dikme boyu', vidaBoyu: 'Vida boyu', vidaSiparis: 'Vida siparişi', kapasite: 'Kapasite', mekik: 'Mekik', teker: 'Teker', tasarimNo: 'Tasarım no', isTuru: 'İş türü', nakliye: 'Nakliye', not: 'Not', planTeslim: 'Planlanan teslim', siparisTarih: 'Sipariş tarihi', aku: 'Akü', akuAdet: 'Akü adedi', akuNot: 'Akü notu', sarj: 'Şarj cihazı', sarjTip: 'Şarj cihazı tipi' };
 export const IS_TUR = { revizyon: 'Revizyon', ariza: 'Arıza', bakim: 'Bakım', kurulum: 'Kurulum / eğitim', diger: 'Diğer' };
+/* Lift ve aparat seçenekleri (1.4.0): hangi tipte ve aparatta hangi seçimin olduğu merkezden gelir (ayar.yapi); burada yalnız ona göre süzülür (test: lib/makine.js yapiGruplari ile aynı) */
+const yapiSatir = (l, ad) => (l || []).find((x) => x.ad === ad) || {}, grupta = (g, et) => !!et && g.s.some((x) => x[1] === et);
+export const secenekGruplari = (Y, tip, aparat) => { const ids = [...(yapiSatir(Y.lift, tip).g || []), ...(yapiSatir(Y.aparat, aparat).g || [])]; return Y.gruplar.filter((g) => ids.includes(g.id)); };
+export const sabitYuruyus = (Y, tip) => (yapiSatir(Y.lift, tip).sabit || '').replace(/ yürüyüş$/, '');
+export const grupSecili = (g, l) => (l || []).find((et) => grupta(g, et)) || '';
+export const grupDegis = (Y, l, id, et) => { const g = Y.gruplar.find((x) => x.id === id); return [...(l || []).filter((s) => !grupta(g, s)), ...(et ? [et] : [])]; };
+export const eskiSecenek = (Y, l) => (l || []).filter((s) => !Y.gruplar.some((g) => grupta(g, s)));
 // Kutudaki yazı → merkeze gidecek değer; anlaşılmayan yazıda hata verir
 export function alanOku(a, v) {
   if (a === 'secenekler') return v; const s = String(v ?? '').trim(); if (a === 'seriNo') return s.replace(/\s+/g, '');
