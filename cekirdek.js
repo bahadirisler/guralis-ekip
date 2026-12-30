@@ -18,7 +18,10 @@ export const kalan = (k) => (k == null ? '' : k > 14 ? Math.floor(k / 7) + ' haf
 // Makine hangi başlığın altında: atölyenin sırasıyla
 export const IM_GRUP = [   // teslim edilenler yalnız süzgeçle istenince gelir
   ['imalatta', 'İmalatta', 'b-info'], ['hazir', 'İmalata hazır', 'b-ok'], ['bekler', 'Tasarım bekleniyor', 'b-warn'], ['bosta', 'Başlanmadı', 'b-off'], ['bitti', 'Bitti, teslim bekliyor', 'b-ok'], ['iptal', 'İptal edildi', 'b-off'], ['teslim', 'Teslim edildi', 'b-ok']];
-export function imGrup(m) { const i = m.isEmri; return m.durum === 'teslim' ? 'teslim' : i && i.iptal ? 'iptal' : m.durum === 'imalatta' || m.durum === 'bitti' ? m.durum : !i ? 'bosta' : i.tasarimHazir ? 'hazir' : 'bekler'; }
+export function imGrup(m) { const i = m.isEmri; return m.durum === 'teslim' ? 'teslim' : i && i.iptal ? 'iptal' : m.durum === 'imalatta' || m.durum === 'bitti' ? m.durum : !i ? (m.tasarimBekler ? 'bekler' : 'bosta') : i.tasarimHazir ? 'hazir' : m.tasarimBekler === false ? 'bosta' : 'bekler'; }
+// Tasarımı “imalata hazır” olmayan iş İmalat listesinde durmaz (1.5.0). Kuralı merkez hesaplar (Pro lib/makine.js › tasarimBekler); eski pakette iş emrinden okunur
+export const tasarimda = (m) => m.tasarimBekler ?? imGrup(m) === 'bekler';
+export const IM_SAYAC = ['imalatta', 'hazir', 'bitti'];   // üstteki üç sayı
 export const TS_GRUP = [['bekliyor', 'Bekliyor', 'b-warn'], ['tasarimda', 'Tasarımda', 'b-info'], ['hazir', 'Tasarımı hazır', 'b-ok'], ['biten', 'İmalatı biten', 'b-off'], ['iptal', 'İptal edildi', 'b-off']];
 export const tsGrup = (s) => (s.durum === 'iptal' ? 'iptal' : s.imalatBitti || s.teslimEdildi ? 'biten' : s.durum);
 // Teslimi yakın olan üstte; tarihi olmayan en altta
@@ -32,11 +35,11 @@ export const isYazi = (s) => [s.musteri, s.proje, s.no, s.teklifNo, s.siparisNo,
 export const ACILIR = { pdf: 1, jpg: 1, jpeg: 1, png: 1, webp: 1, txt: 1, csv: 1 };
 
 /* ---- İmalat listesinin süzgeçleri ve kopya makine grupları: bilgisayardaki Ekip ile aynı (GURALIS Pro ekip/public/ekip.js; test karşılaştırır) ---- */
-export const IM_DURUM = [['', 'Teslim edilmeyenler'], ['bitmeyen', 'İmalatı bitmeyenler'], ['baslanmadi', 'Başlanmadı'], ['imalatta', 'İmalatta'], ['biten', 'İmalatı bitenler'], ['bitti', 'Bitti, teslim bekliyor'], ['teslim', 'Teslim edildi'], ['hepsi', 'Tüm makineler']];
+export const IM_DURUM = [['', 'Teslim edilmeyenler'], ['bitmeyen', 'İmalatı bitmeyenler'], ['baslanmadi', 'Başlanmadı'], ['imalatta', 'İmalatta'], ['biten', 'İmalatı bitenler'], ['bitti', 'Bitti, teslim bekliyor'], ['teslim', 'Teslim edildi'], ['tasarimda', 'Tasarımda olanlar'], ['hepsi', 'Tüm makineler']];
 export const TESLIMLI = ['biten', 'teslim', 'hepsi'];   // teslim edilenleri de isteyen seçimler
 const bittiMi = (m) => m.durum === 'bitti' || m.durum === 'teslim';
-export const durumUyar = (m, k) => (k === 'hepsi' ? true : k === '' ? m.durum !== 'teslim' : k === 'bitmeyen' ? !bittiMi(m) : k === 'biten' ? bittiMi(m) : m.durum === k);
-export const yaklasan = (m) => !!m.hesap && m.hesap.teslimKalan != null && m.hesap.teslimKalan <= 14;
+export const durumUyar = (m, k) => (k === 'hepsi' ? true : k === 'tasarimda' ? tasarimda(m) : tasarimda(m) ? false : k === '' ? m.durum !== 'teslim' : k === 'bitmeyen' ? !bittiMi(m) : k === 'biten' ? bittiMi(m) : m.durum === k);
+export const yaklasan = (m) => !tasarimda(m) && !!m.hesap && m.hesap.teslimKalan != null && m.hesap.teslimKalan <= 14;
 export const servisAcik = (m) => (m.isOzet || {}).acik > 0;
 const kucuk = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr'), SAYAC = /\s*\(\s*(\d+)\s*\/\s*(\d+)\s*\)\s*$/;
 export const tabanAd = (ad) => String(ad || '').replace(SAYAC, '').replace(/\s+/g, ' ').trim();
@@ -44,7 +47,7 @@ const sayac = (ad) => { const r = SAYAC.exec(String(ad || '')); return r ? Numbe
 export function kopyaAnahtar(m) {
   const h = m.hesap || {}, sy = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
   return JSON.stringify([m.revizyon ? 'r:' + m.revizyon.no : m.grup || 'e:' + kucuk(m.firma), kucuk(tabanAd(m.ad)), kucuk(m.tip), kucuk(m.aparat), (m.secenekler || []).map(kucuk).sort(),
-    sy(m.dikme && m.dikme.var === false ? null : m.dikmeBoyu), sy(m.vida && m.vida.var ? m.vidaBoyu : null), kucuk(m.mekik), kucuk(m.teker), sy(m.kapasite), m.durum || '', h.teslimTarih || '', m.durum === 'teslim' ? m.teslimEdildi || '' : '', oncDerece(m)]);
+    sy(m.dikme && m.dikme.var === false ? null : m.dikmeBoyu), sy(m.vida && m.vida.var ? m.vidaBoyu : null), kucuk(m.mekik), kucuk(m.teker), sy(m.kapasite), m.durum || '', h.teslimTarih || '', m.durum === 'teslim' ? m.teslimEdildi || '' : '', oncDerece(m), ...(m.tasarimBekler ? [1] : [])]);
 }
 const seriKarsi = (a, b) => String(a || '').localeCompare(String(b || ''), 'tr', { numeric: true });
 const uyeSirala = (l) => l.map((m, i) => ({ m, i, s: sayac(m.ad) })).sort((a, b) => (a.s == null) - (b.s == null) || (a.s || 0) - (b.s || 0) || (!a.m.seriNo) - (!b.m.seriNo) || seriKarsi(a.m.seriNo, b.m.seriNo) || a.i - b.i).map((x) => x.m);
