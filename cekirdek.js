@@ -21,6 +21,8 @@ export const IM_GRUP = [   // teslim edilenler yalnız süzgeçle istenince geli
 export function imGrup(m) { const i = m.isEmri; return m.durum === 'teslim' ? 'teslim' : i && i.iptal ? 'iptal' : m.durum === 'imalatta' || m.durum === 'bitti' ? m.durum : !i ? (m.tasarimBekler ? 'bekler' : 'bosta') : i.tasarimHazir ? 'hazir' : m.tasarimBekler === false ? 'bosta' : 'bekler'; }
 // Tasarımı “imalata hazır” olmayan iş İmalat listesinde durmaz (1.5.0). Kuralı merkez hesaplar (Pro lib/makine.js › tasarimBekler); eski pakette iş emrinden okunur
 export const tasarimda = (m) => m.tasarimBekler ?? imGrup(m) === 'bekler';
+// Aynı değişiklik birden çok iş emrindeyse tek satır (1.7.0, bilgisayardaki Ekip ile aynı). l: [[iş emri no, d]] → [{ d, gor: [[no, zaman]] }]
+export function degTopla(l) { const g = new Map(); for (const [no, d] of l) { if (!d) continue; const k = JSON.stringify([d.satirlar, d.adet, d.kritik]), x = g.get(k); if (!x) g.set(k, { d, gor: [[no, d.zaman]] }); else if (!x.gor.some((y) => y[0] === no)) x.gor.push([no, d.zaman]); } return [...g.values()]; }
 export const IM_SAYAC = ['imalatta', 'hazir', 'bitti'];   // üstteki üç sayı
 // geri: “imalata hazır” denmiş işte tasarımcının görmediği değişiklik var; bilgisayardaki listeye de geri gelir (1.6.0)
 export const TS_GRUP = [['geri', 'Değişiklikle geri gelen', 'b-warn'], ['bekliyor', 'Bekliyor', 'b-warn'], ['tasarimda', 'Tasarımda', 'b-info'], ['hazir', 'Tasarımı hazır', 'b-ok'], ['biten', 'İmalatı biten', 'b-off'], ['iptal', 'İptal edildi', 'b-off']];
