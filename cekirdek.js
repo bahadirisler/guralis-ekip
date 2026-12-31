@@ -87,24 +87,32 @@ export function noOzet(l) { const s = [...new Set(l.map((x) => String(x || '').t
 /* ---- İmalat › Elektronik sürücüler (1.9.0; kullanıcı istedi 2026-12-31). Kart başına surucu<k> = makineye gereken adet, montaj<k> = montajlanan.
    Kural bilgisayardakiyle aynı (Pro public/makine-secenek.js SurucuKart; test karşılaştırır) ---- */
 export const SURUCU = [['LF', '30LF'], ['ASF', '30ASF'], ['ADF', '30ADF'], ['Nes', 'NES yazılım kartı'], ['Curtis', 'Curtis']], SURUCU_EN = 20;
-export const SR_BOLUM = [['kalan', 'Montajlanacak'], ['girilmedi', 'Sürücüsü girilmedi'], ['bitti', 'Montajı bitti'], ['yok', 'Sürücü takılmayacak']];
-const srSayi = (v) => (Number.isFinite(v) ? v : 0), gerek = (m, k) => srSayi(m['surucu' + k]), takili = (m, k) => Math.min(gerek(m, k), srSayi(m['montaj' + k]));
-export const srGirildi = (m) => SURUCU.some(([k]) => m['surucu' + k] != null), srSayilir = (m) => !m.tasarimBekler && (m.durum === 'baslanmadi' || m.durum === 'imalatta');
+export const SR_BOLUM = [['kalan', 'Montajlanacak'], ['girilmedi', 'Kart bilgisi eksik'], ['bitti', 'Montajı bitti'], ['yok', 'Sürücü takılmayacak']];
+/* Adet yazılmadıysa merkezin hesabından gelir (1.9.1): m.surucuKural = { adet: { kart: n }, eksik: [{ k: [kart], y: neden }] }. Kuralın kendisi burada yazmaz */
+const srKural = (m, k) => ((m.surucuKural || {}).adet || {})[k], srYazili = (m) => SURUCU.some(([k]) => m['surucu' + k] != null);
+export const srDeger = (m, k) => m['surucu' + k] ?? srKural(m, k) ?? '';
+const srAcik = (m) => (m.surucuKural ? m.surucuKural.eksik.filter((x) => !x.k.some((k) => m['surucu' + k] != null)) : srYazili(m) ? [] : [{ k: SURUCU.map(([k]) => k), y: 'Kaç sürücü takılacağı girilmedi' }]);
+// Belli olmayan kartların nedenleri; boşsa bütün adetler biliniyor
+export const srEksik = (l) => [...new Set(l.flatMap(srAcik).map((x) => x.y))], srBelirsiz = (l, k) => l.some((m) => srAcik(m).some((x) => x.k.length < SURUCU.length && x.k.includes(k)));
+// Kutuya yazılan → kayda gidecek değer: kuralla aynıysa yazılmaz, kuraldan gelen adet silinirse 0
+export const srHedef = (m, k, n) => { const o = srKural(m, k); return n == null ? (o == null ? null : 0) : n === o ? null : n; };
+const srSayi = (v) => (Number.isFinite(v) ? v : 0), gerek = (m, k) => srSayi(srDeger(m, k)), takili = (m, k) => Math.min(gerek(m, k), srSayi(m['montaj' + k]));
+export const srSayilir = (m) => !m.tasarimBekler && (m.durum === 'baslanmadi' || m.durum === 'imalatta');
 export const srTopla = (l, k) => { const g = l.reduce((t, m) => t + gerek(m, k), 0), t = l.reduce((s, m) => s + takili(m, k), 0); return { gerek: g, takili: t, kalan: g - t }; };
 export const srKalan = (l) => SURUCU.reduce((t, [k]) => t + srTopla(l, k).kalan, 0);
-export const srYeri = (l, k) => { if (k) { const t = srTopla(l, k); return t.kalan ? 'kalan' : t.gerek ? 'bitti' : ''; } return srKalan(l) ? 'kalan' : !l.every(srGirildi) ? 'girilmedi' : SURUCU.some(([a]) => srTopla(l, a).gerek) ? 'bitti' : 'yok'; };
+export const srYeri = (l, k) => { if (k) { const t = srTopla(l, k); return t.kalan ? 'kalan' : t.gerek ? 'bitti' : ''; } return srKalan(l) ? 'kalan' : srEksik(l).length ? 'girilmedi' : SURUCU.some(([a]) => srTopla(l, a).gerek) ? 'bitti' : 'yok'; };
 export function srDagit(l, k, adet) {
   let fark = adet - srTopla(l, k).takili; const v = new Map(l.map((m) => [m, takili(m, k)]));
   for (const m of fark > 0 ? l : [...l].reverse()) { const n = fark > 0 ? Math.min(fark, gerek(m, k) - v.get(m)) : -Math.min(-fark, v.get(m)); v.set(m, v.get(m) + n); fark -= n; }
   return l.filter((m) => v.get(m) !== srSayi(m['montaj' + k])).map((m) => ({ id: m.id, alanlar: { ['montaj' + k]: v.get(m) } }));
 }
 // Penceredeki kutular: a makine başına adet ('' girilmedi; makinelerde farklıysa boş ve farkli), m projede montajlanan
-export const srKutu = (l, k) => { const farkli = new Set(l.map((m) => m['surucu' + k] ?? '')).size > 1, t = srTopla(l, k); return { farkli, a: farkli ? '' : String(l[0]['surucu' + k] ?? ''), m: t.gerek ? String(t.takili) : '' }; };
+export const srKutu = (l, k) => { const farkli = new Set(l.map((m) => srDeger(m, k))).size > 1, t = srTopla(l, k); return { farkli, a: farkli ? '' : String(srDeger(l[0], k)), m: t.gerek ? String(t.takili) : '' }; };
 // Yazılanlar → [[makine, gidecek alanlar]]. Dokunulmayan kutu yazılmaz; montajlanan, yeni adetle birlikte denetlenir
 export function srYaz(l, form) {
   const g = new Map(l.map((m) => [m.id, {}]));
   for (const [k, ad] of SURUCU) {
-    const f = form[k], o = srKutu(l, k); if (!f) continue; const a = f.a.trim(), mt = f.m.trim(); if (a !== o.a) { if (a && !(/^\d{1,2}$/.test(a) && Number(a) <= SURUCU_EN)) throw new Error(`${ad}: 0 ile ${SURUCU_EN} arasında tam sayı yazın.`); for (const m of l) if ((m['surucu' + k] ?? null) !== (a ? Number(a) : null)) g.get(m.id)['surucu' + k] = a ? Number(a) : null; }
+    const f = form[k], o = srKutu(l, k); if (!f) continue; const a = f.a.trim(), mt = f.m.trim(); if (a !== o.a) { if (a && !(/^\d{1,2}$/.test(a) && Number(a) <= SURUCU_EN)) throw new Error(`${ad}: 0 ile ${SURUCU_EN} arasında tam sayı yazın.`); for (const m of l) { const h = srHedef(m, k, a ? Number(a) : null); if ((m['surucu' + k] ?? null) !== h) g.get(m.id)['surucu' + k] = h; } }
     if (mt === o.m) continue; const y = l.map((m) => ({ ...m, ...g.get(m.id) })), en = srTopla(y, k).gerek; if (mt && !(/^\d{1,3}$/.test(mt) && Number(mt) <= en)) throw new Error(en ? `${ad}: montajlanan en çok ${en} olabilir.` : `${ad}: önce makineye takılacak adedi yazın.`);
     for (const x of srDagit(y, k, Number(mt || 0))) Object.assign(g.get(x.id), x.alanlar);
   }
@@ -147,7 +155,9 @@ export const alanlar = (m, form) => Object.fromEntries(kirli(m, form).map((a) =>
 export const FARK_ALAN = ['dikmeBoyu', 'vidaBoyu', 'kapasite', 'aku', 'akuAdet', 'akuNot', 'sarj', 'sarjTip', 'mekik', 'teker', 'not', ...SURUCU.map(([k]) => 'surucu' + k)];
 const olur = (m, a) => (a === 'dikmeBoyu' ? !m.dikme || m.dikme.var !== false : a === 'vidaBoyu' ? !!(m.vida && m.vida.var) : true);
 export const farkAlanlari = (l) => FARK_ALAN.filter((a) => l.some((m) => olur(m, a))), tekMi = (l, oku) => new Set(l.map((m) => JSON.stringify(oku(m) ?? ''))).size < 2;
-export const farkliAlanlar = (l) => farkAlanlari(l).filter((a) => !tekMi(l, (m) => m[a]));
+// Kartta gösterilen değer: sürücü adedi yazılmadıysa kuraldan gelir
+export const farkDeger = (m, a) => (a.startsWith('surucu') ? srDeger(m, a.slice(6)) : m[a]);
+export const farkliAlanlar = (l) => farkAlanlari(l).filter((a) => !tekMi(l, (m) => farkDeger(m, a)));
 // Kartta gösterilen ortak makine: ilk makine, farklı bilgiler boş (farkli); seçeneklerden yalnız hepsinde olanlar
 export function birlestir(l) {
   const farkli = new Set(['dikmeBoyu', 'vidaBoyu', 'vidaSiparis', 'kapasite', 'mekik', 'teker', 'not', 'aku', 'akuAdet', 'akuNot', 'sarj', 'sarjTip', 'isTuru', 'nakliye', 'tasarimNo', 'siparisTarih'].filter((a) => !tekMi(l, (m) => m[a]))), m = { ...l[0], ad: tabanAd(l[0].ad), farkli }; for (const a of farkli) m[a] = '';
@@ -161,7 +171,7 @@ export function ortakYaz(l, m, form, Y) {
   const a = alanlar(m, form); return l.map((x) => { const y = {}; for (const [k, v] of Object.entries(a)) { const d = k === 'secenekler' ? secenekOrtak(x.secenekler || [], m.secenekler || [], v, Y) : v; if (!ayni(k, x[k], d)) y[k] = d; } return [x, y]; }).filter(([, y]) => Object.keys(y).length);
 }
 // Tek bilgi, makine makine: degerler makinelerle aynı sırada
-export const farkYaz = (l, a, degerler) => l.map((x, i) => [x, alanOku(a, degerler[i])]).filter(([x, d]) => !ayni(a, x[a], d)).map(([x, d]) => [x, { [a]: d }]);
+export const farkYaz = (l, a, degerler) => l.map((x, i) => { const d = alanOku(a, degerler[i]); return [x, a.startsWith('surucu') ? srHedef(x, a.slice(6), d) : d]; }).filter(([x, d]) => !ayni(a, x[a], d)).map(([x, d]) => [x, { [a]: d }]);
 // Ardışık seri no: merkezin önerdiği ilk numaradan (yıl 2 hane + tip hanesi + sıra) n tane; öneri yoksa boş
 export const seriler = (ilk, n) => { const r = /^(\d{3})(\d{2,})$/.exec(ilk || ''); return Array.from({ length: n }, (_, i) => (r ? r[1] + String(Number(r[2]) + i).padStart(r[2].length, '0') : '')); };
 // Eklenebilen dosyalar (lib/makine.js EK_UZANTI ile aynı). Boyut: telefondan gönderilebilen en büyük dosya (merkeze 10 MB yaklaşık bir dakikada gider)
