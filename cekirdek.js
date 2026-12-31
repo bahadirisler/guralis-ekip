@@ -18,11 +18,17 @@ export const kalan = (k) => (k == null ? '' : k > 14 ? Math.floor(k / 7) + ' haf
 // Makine hangi başlığın altında: atölyenin sırasıyla
 export const IM_GRUP = [   // teslim edilenler yalnız süzgeçle istenince gelir
   ['imalatta', 'İmalatta', 'b-info'], ['hazir', 'İmalata hazır', 'b-ok'], ['bekler', 'Tasarım bekleniyor', 'b-warn'], ['bosta', 'Başlanmadı', 'b-off'], ['bitti', 'Bitti, teslim bekliyor', 'b-ok'], ['iptal', 'İptal edildi', 'b-off'], ['teslim', 'Teslim edildi', 'b-ok']];
-export function imGrup(m) { const i = m.isEmri; return m.durum === 'teslim' ? 'teslim' : i && i.iptal ? 'iptal' : m.durum === 'imalatta' || m.durum === 'bitti' ? m.durum : !i ? (m.tasarimBekler ? 'bekler' : 'bosta') : i.tasarimHazir ? 'hazir' : m.tasarimBekler === false ? 'bosta' : 'bekler'; }
+export function imGrup(m) { const i = m.isEmri; return m.durum === 'teslim' ? 'teslim' : i && i.iptal ? 'iptal' : m.durum === 'imalatta' && m.tasarimBekler ? 'bekler' : m.durum === 'imalatta' || m.durum === 'bitti' ? m.durum : !i ? (m.tasarimBekler ? 'bekler' : 'bosta') : i.tasarimHazir ? 'hazir' : m.tasarimBekler === false ? 'bosta' : 'bekler'; }
 // Tasarımı “imalata hazır” olmayan iş İmalat listesinde durmaz (1.5.0). Kuralı merkez hesaplar (Pro lib/makine.js › tasarimBekler); eski pakette iş emrinden okunur
 export const tasarimda = (m) => m.tasarimBekler ?? imGrup(m) === 'bekler';
 // Aynı değişiklik birden çok iş emrindeyse tek satır (1.7.0, bilgisayardaki Ekip ile aynı). l: [[iş emri no, d]] → [{ d, gor: [[no, zaman]] }]
 export function degTopla(l) { const g = new Map(); for (const [no, d] of l) { if (!d) continue; const k = JSON.stringify([d.satirlar, d.adet, d.kritik]), x = g.get(k); if (!x) g.set(k, { d, gor: [[no, d.zaman]] }); else if (!x.gor.some((y) => y[0] === no)) x.gor.push([no, d.zaman]); } return [...g.values()]; }
+// Atölye başlamışken tasarıma geri alınan işler (1.8.0, bilgisayardaki Ekip ile aynı): listede satır olmaz, üstte “Haberim var” denene kadar durur → [{ m, c, n, gor }]
+export function cekilenler(l) {
+  const g = new Map();
+  for (const m of l) { const i = m.isEmri; if (!m.tasarimBekler || !i || !i.cekildi || i.cekildi.goruldu || !i.degisim) continue; const c = i.cekildi, k = JSON.stringify([m.firma, m.proje, c.kisi, c.neden]), x = g.get(k) || { m, c, n: 0, gor: new Map() }; x.n++; x.gor.set(i.no, i.degisim.zaman); g.set(k, x); }
+  return [...g.values()].map((x) => ({ ...x, gor: [...x.gor] }));
+}
 export const IM_SAYAC = ['imalatta', 'hazir', 'bitti'];   // üstteki üç sayı
 // geri: “imalata hazır” denmiş işte tasarımcının görmediği değişiklik var; bilgisayardaki listeye de geri gelir (1.6.0)
 export const TS_GRUP = [['geri', 'Değişiklikle geri gelen', 'b-warn'], ['bekliyor', 'Bekliyor', 'b-warn'], ['tasarimda', 'Tasarımda', 'b-info'], ['hazir', 'Tasarımı hazır', 'b-ok'], ['biten', 'İmalatı biten', 'b-off'], ['iptal', 'İptal edildi', 'b-off']];

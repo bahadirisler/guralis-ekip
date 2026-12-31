@@ -73,6 +73,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 /* Uyarılı satır (1.7.0): uyarı düğmenin altında, “Haberim var” ayrı basılır */
 .kd{border-top:1px solid #EDF0F5}.kartlar>.kd:first-child,.kg>.kd{border-top:0}.kd>.k{border-top:0}.kd>.deg{margin:0 12px 10px}.kd.uye{background:#F4F6FB;box-shadow:inset 4px 0 #C4D0F0}
 .hb{flex:none;min-height:44px;padding:0 13px;border-radius:10px;border:1px solid #E3C479;background:#fff;color:#6B4206;font-size:13.5px;font-weight:600}.hb:active{background:#FFF9EA}.deg.kr .hb{border-color:#EBB5A2;color:#8A2A0C}.deg.kr .hb:active{background:#FFF4F0}
+.deg.cb{margin:10px 0 12px;padding:10px 12px;border-radius:14px;background:#FCE4DC;color:#8A2A0C;box-shadow:inset 4px 0 #D9623B;font-size:14px}.deg.cb b{font-size:14.5px}
 .brl{display:flex;gap:10px;align-items:flex-start;padding:10px 0 2px;font-size:15px;line-height:1.4}.brl input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--ana)}.brl small{display:block;color:var(--iki);font-size:13px}
 .deg small{color:#8A6A2C;font-size:12px;white-space:nowrap}.deg.kr{background:#FCE9E3;color:#8A2A0C;box-shadow:inset 3px 0 #D9552B}.deg.kr small{color:#A34A2B}
 /* Proje kartının makineleri */
