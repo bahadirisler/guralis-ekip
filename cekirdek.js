@@ -86,7 +86,7 @@ export function noOzet(l) { const s = [...new Set(l.map((x) => String(x || '').t
 
 /* ---- İmalat › Elektronik sürücüler (1.9.0; kullanıcı istedi 2026-12-31). Kart başına surucu<k> = makineye gereken adet, montaj<k> = montajlanan.
    Kural bilgisayardakiyle aynı (Pro public/makine-secenek.js SurucuKart; test karşılaştırır) ---- */
-export const SURUCU = [['LF', '30LF'], ['ASF', '30ASF'], ['ADF', '30ADF'], ['Nes', 'NES yazılım kartı'], ['Curtis', 'Curtis']], SURUCU_EN = 20;
+export const SURUCU = [['LF', '30LF'], ['ASF', '30ASF'], ['ADF', '30ADF'], ['YF', '30YF'], ['Nes', 'NES yazılım kartı'], ['Curtis', 'Curtis']], SURUCU_EN = 20;
 export const SR_BOLUM = [['kalan', 'Montajlanacak'], ['girilmedi', 'Kart bilgisi eksik'], ['bitti', 'Montajı bitti'], ['yok', 'Sürücü takılmayacak']];
 /* Adet yazılmadıysa merkezin hesabından gelir (1.9.1): m.surucuKural = { adet: { kart: n }, eksik: [{ k: [kart], y: neden }] }. Kuralın kendisi burada yazmaz */
 const srKural = (m, k) => ((m.surucuKural || {}).adet || {})[k], srYazili = (m) => SURUCU.some(([k]) => m['surucu' + k] != null);
