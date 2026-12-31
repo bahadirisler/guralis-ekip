@@ -84,17 +84,45 @@ export function tsGrupla(l) {
 }
 export function noOzet(l) { const s = [...new Set(l.map((x) => String(x || '').trim()).filter(Boolean))].sort(seriKarsi); return s.length < 2 ? s[0] || '' : `${s[0]} … ${s.at(-1)}`; }
 
+/* ---- İmalat › Elektronik sürücüler (1.9.0; kullanıcı istedi 2026-12-31). Kart başına surucu<k> = makineye gereken adet, montaj<k> = montajlanan.
+   Kural bilgisayardakiyle aynı (Pro public/makine-secenek.js SurucuKart; test karşılaştırır) ---- */
+export const SURUCU = [['LF', '30LF'], ['ASF', '30ASF'], ['ADF', '30ADF'], ['Nes', 'NES yazılım kartı'], ['Curtis', 'Curtis']], SURUCU_EN = 20;
+export const SR_BOLUM = [['kalan', 'Montajlanacak'], ['girilmedi', 'Sürücüsü girilmedi'], ['bitti', 'Montajı bitti'], ['yok', 'Sürücü takılmayacak']];
+const srSayi = (v) => (Number.isFinite(v) ? v : 0), gerek = (m, k) => srSayi(m['surucu' + k]), takili = (m, k) => Math.min(gerek(m, k), srSayi(m['montaj' + k]));
+export const srGirildi = (m) => SURUCU.some(([k]) => m['surucu' + k] != null), srSayilir = (m) => !m.tasarimBekler && (m.durum === 'baslanmadi' || m.durum === 'imalatta');
+export const srTopla = (l, k) => { const g = l.reduce((t, m) => t + gerek(m, k), 0), t = l.reduce((s, m) => s + takili(m, k), 0); return { gerek: g, takili: t, kalan: g - t }; };
+export const srKalan = (l) => SURUCU.reduce((t, [k]) => t + srTopla(l, k).kalan, 0);
+export const srYeri = (l, k) => { if (k) { const t = srTopla(l, k); return t.kalan ? 'kalan' : t.gerek ? 'bitti' : ''; } return srKalan(l) ? 'kalan' : !l.every(srGirildi) ? 'girilmedi' : SURUCU.some(([a]) => srTopla(l, a).gerek) ? 'bitti' : 'yok'; };
+export function srDagit(l, k, adet) {
+  let fark = adet - srTopla(l, k).takili; const v = new Map(l.map((m) => [m, takili(m, k)]));
+  for (const m of fark > 0 ? l : [...l].reverse()) { const n = fark > 0 ? Math.min(fark, gerek(m, k) - v.get(m)) : -Math.min(-fark, v.get(m)); v.set(m, v.get(m) + n); fark -= n; }
+  return l.filter((m) => v.get(m) !== srSayi(m['montaj' + k])).map((m) => ({ id: m.id, alanlar: { ['montaj' + k]: v.get(m) } }));
+}
+// Penceredeki kutular: a makine başına adet ('' girilmedi; makinelerde farklıysa boş ve farkli), m projede montajlanan
+export const srKutu = (l, k) => { const farkli = new Set(l.map((m) => m['surucu' + k] ?? '')).size > 1, t = srTopla(l, k); return { farkli, a: farkli ? '' : String(l[0]['surucu' + k] ?? ''), m: t.gerek ? String(t.takili) : '' }; };
+// Yazılanlar → [[makine, gidecek alanlar]]. Dokunulmayan kutu yazılmaz; montajlanan, yeni adetle birlikte denetlenir
+export function srYaz(l, form) {
+  const g = new Map(l.map((m) => [m.id, {}]));
+  for (const [k, ad] of SURUCU) {
+    const f = form[k], o = srKutu(l, k); if (!f) continue; const a = f.a.trim(), mt = f.m.trim(); if (a !== o.a) { if (a && !(/^\d{1,2}$/.test(a) && Number(a) <= SURUCU_EN)) throw new Error(`${ad}: 0 ile ${SURUCU_EN} arasında tam sayı yazın.`); for (const m of l) if ((m['surucu' + k] ?? null) !== (a ? Number(a) : null)) g.get(m.id)['surucu' + k] = a ? Number(a) : null; }
+    if (mt === o.m) continue; const y = l.map((m) => ({ ...m, ...g.get(m.id) })), en = srTopla(y, k).gerek; if (mt && !(/^\d{1,3}$/.test(mt) && Number(mt) <= en)) throw new Error(en ? `${ad}: montajlanan en çok ${en} olabilir.` : `${ad}: önce makineye takılacak adedi yazın.`);
+    for (const x of srDagit(y, k, Number(mt || 0))) Object.assign(g.get(x.id), x.alanlar);
+  }
+  return l.map((m) => [m, g.get(m.id)]).filter(([, a]) => Object.keys(a).length);
+}
+
 /* ---- Bölüm renkleri: GURALIS Pro Mobil ile aynı değerler (ekip.css [data-b]). Liste başlığının rengi işin durumudur ---- */
-export const DURUM_RENK = { geri: 'musteri', imalatta: 'bilgi', hazir: 'iyi', bekler: 'dikkat', bosta: 'pasif', bitti: 'imalat', iptal: 'kritik', teslim: 'dosya', bekliyor: 'dikkat', tasarimda: 'bilgi', biten: 'pasif' };
+export const DURUM_RENK = { geri: 'musteri', imalatta: 'bilgi', hazir: 'iyi', bekler: 'dikkat', bosta: 'pasif', bitti: 'imalat', iptal: 'kritik', teslim: 'dosya', bekliyor: 'dikkat', tasarimda: 'bilgi', biten: 'pasif', 'sr-kalan': 'bilgi', 'sr-girilmedi': 'dikkat', 'sr-bitti': 'iyi', 'sr-yok': 'pasif' };
 
 /* ---- Makine kartında yazılan alanlar. Kimin neyi yazabildiğine merkez karar verir; buradaki liste yalnız formu çizer (test: lib/makine.js EKIP_ALANLAR ile aynı) ---- */
 export const ALAN = {
   seriNo: { ad: 'Seri no (S/N)', en: 40 }, tip: { ad: 'Tip', sec: 'tipler' }, aparat: { ad: 'Aparat', sec: 'aparatlar' }, secenekler: { ad: 'Seçenekler' }, dikmeBoyu: { ad: 'Dikme boyu (mm)', sayi: 1 }, vidaBoyu: { ad: 'Vida boyu (mm)', sayi: 1 }, vidaSiparis: { ad: 'Vida siparişi' }, kapasite: { ad: 'Kapasite (kg)', sayi: 1 },
   mekik: { ad: 'Mekik', sec: ['Kısa', 'Orta', 'Uzun', 'Yok'] }, teker: { ad: 'Teker', sec: ['Sabit', 'Sarhoş', 'Yok'] }, not: { ad: 'Not', en: 1000 },
   aku: { ad: 'Akü (tip / kapasite)', en: 40, liste: 'akular', ornek: 'Ör. 24V 20Ah' }, akuAdet: { ad: 'Akü adedi', sayi: 1 }, akuNot: { ad: 'Akü notu', en: 300, ornek: 'Seri no, üretim tarihi…' }, sarj: { ad: 'Şarj cihazı', en: 60, liste: 'sarjlar', ornek: 'Model' }, sarjTip: { ad: 'Şarj cihazı tipi', sec: ['Dahili', 'Harici'] },
+  ...Object.fromEntries(SURUCU.map(([k, ad]) => ['surucu' + k, { ad: ad + ' adedi', sayi: 1 }])),
 };
 // Geçmiş satırlarındaki alan adları (lib/makine.js ALAN_AD ile aynı)
-export const ALAN_AD = { ad: 'Makine adı', seriNo: 'Seri no', tip: 'Tip', aparat: 'Aparat', secenekler: 'Seçenekler', dikmeBoyu: 'Dikme boyu', vidaBoyu: 'Vida boyu', vidaSiparis: 'Vida siparişi', kapasite: 'Kapasite', mekik: 'Mekik', teker: 'Teker', tasarimNo: 'Tasarım no', isTuru: 'İş türü', nakliye: 'Nakliye', not: 'Not', planTeslim: 'Planlanan teslim', siparisTarih: 'Sipariş tarihi', aku: 'Akü', akuAdet: 'Akü adedi', akuNot: 'Akü notu', sarj: 'Şarj cihazı', sarjTip: 'Şarj cihazı tipi' };
+export const ALAN_AD = { ad: 'Makine adı', seriNo: 'Seri no', tip: 'Tip', aparat: 'Aparat', secenekler: 'Seçenekler', dikmeBoyu: 'Dikme boyu', vidaBoyu: 'Vida boyu', vidaSiparis: 'Vida siparişi', kapasite: 'Kapasite', mekik: 'Mekik', teker: 'Teker', tasarimNo: 'Tasarım no', isTuru: 'İş türü', nakliye: 'Nakliye', not: 'Not', planTeslim: 'Planlanan teslim', siparisTarih: 'Sipariş tarihi', aku: 'Akü', akuAdet: 'Akü adedi', akuNot: 'Akü notu', sarj: 'Şarj cihazı', sarjTip: 'Şarj cihazı tipi', ...Object.fromEntries(SURUCU.flatMap(([k, ad]) => [['surucu' + k, ad + ' adedi'], ['montaj' + k, ad + ' montajı']])) };
 export const IS_TUR = { revizyon: 'Revizyon', ariza: 'Arıza', bakim: 'Bakım', kurulum: 'Kurulum / eğitim', diger: 'Diğer' };
 /* Lift ve aparat seçenekleri (1.4.0): hangi tipte ve aparatta hangi seçimin olduğu merkezden gelir (ayar.yapi); burada yalnız ona göre süzülür (test: lib/makine.js yapiGruplari ile aynı) */
 const yapiSatir = (l, ad) => (l || []).find((x) => x.ad === ad) || {}, grupta = (g, et) => !!et && g.s.some((x) => x[1] === et);
@@ -108,6 +136,7 @@ export function alanOku(a, v) {
   if (a === 'secenekler') return v; const s = String(v ?? '').trim(); if (a === 'seriNo') return s.replace(/\s+/g, '');
   if (['dikmeBoyu', 'vidaBoyu', 'vidaSiparis', 'kapasite'].includes(a)) { if (s && !/^\d[\d.]*$/.test(s)) throw new Error(`${ALAN_AD[a]} için bir sayı yazın.`); return s ? Number(s.replace(/\./g, '')) : null; }
   if (a === 'akuAdet') { if (s && !/^\d{1,2}$/.test(s)) throw new Error('Akü adedi 0–99 arasında olmalı.'); return s ? Number(s) : null; }
+  if (a.startsWith('surucu')) { if (s && !(/^\d{1,2}$/.test(s) && Number(s) <= SURUCU_EN)) throw new Error(`${ALAN_AD[a]} 0–${SURUCU_EN} arasında olmalı.`); return s ? Number(s) : null; }
   return s;
 }
 const ayni = (a, x, y) => (a === 'secenekler' ? JSON.stringify([...(x || [])].sort()) === JSON.stringify([...(y || [])].sort()) : (x ?? '') === (y ?? ''));
@@ -115,7 +144,7 @@ const ayni = (a, x, y) => (a === 'secenekler' ? JSON.stringify([...(x || [])].so
 export const kirli = (m, form) => Object.keys(form || {}).filter((a) => { try { return !ayni(a, m[a], alanOku(a, form[a])); } catch { return true; } });
 export const alanlar = (m, form) => Object.fromEntries(kirli(m, form).map((a) => [a, alanOku(a, form[a])]));
 /* ---- Proje kartı (1.6.0): ortak bilgi bir kez yazılır, her makineye ayrı kayıt olarak gider. Farklı olabilen bilgiler bilgisayardaki kartla aynıdır (Pro public/makine-secenek.js ProjeKart; test karşılaştırır) ---- */
-export const FARK_ALAN = ['dikmeBoyu', 'vidaBoyu', 'kapasite', 'aku', 'akuAdet', 'akuNot', 'sarj', 'sarjTip', 'mekik', 'teker', 'not'];
+export const FARK_ALAN = ['dikmeBoyu', 'vidaBoyu', 'kapasite', 'aku', 'akuAdet', 'akuNot', 'sarj', 'sarjTip', 'mekik', 'teker', 'not', ...SURUCU.map(([k]) => 'surucu' + k)];
 const olur = (m, a) => (a === 'dikmeBoyu' ? !m.dikme || m.dikme.var !== false : a === 'vidaBoyu' ? !!(m.vida && m.vida.var) : true);
 export const farkAlanlari = (l) => FARK_ALAN.filter((a) => l.some((m) => olur(m, a))), tekMi = (l, oku) => new Set(l.map((m) => JSON.stringify(oku(m) ?? ''))).size < 2;
 export const farkliAlanlar = (l) => farkAlanlari(l).filter((a) => !tekMi(l, (m) => m[a]));
