@@ -95,30 +95,24 @@ const srAcik = (m) => (m.surucuKural ? m.surucuKural.eksik.filter((x) => !x.k.so
 export const srEksik = (l) => [...new Set(l.flatMap(srAcik).map((x) => x.y))], srBelirsiz = (l, k) => l.some((m) => srAcik(m).some((x) => x.k.length < SURUCU.length && x.k.includes(k)));
 // Kutuya yazılan → kayda gidecek değer: kuralla aynıysa yazılmaz, kuraldan gelen adet silinirse 0
 export const srHedef = (m, k, n) => { const o = srKural(m, k); return n == null ? (o == null ? null : 0) : n === o ? null : n; };
-const srSayi = (v) => (Number.isFinite(v) ? v : 0), gerek = (m, k) => srSayi(srDeger(m, k)), takili = (m, k) => Math.min(gerek(m, k), srSayi(m['montaj' + k]));
+export const srAdet = (l, k) => l.reduce((t, m) => t + (Number.isFinite(srDeger(m, k)) ? srDeger(m, k) : 0), 0), srHepsi = (l) => SURUCU.reduce((t, [k]) => t + srAdet(l, k), 0);
 export const srSayilir = (m) => !m.tasarimBekler && (m.durum === 'baslanmadi' || m.durum === 'imalatta');
-export const srTopla = (l, k) => { const g = l.reduce((t, m) => t + gerek(m, k), 0), t = l.reduce((s, m) => s + takili(m, k), 0); return { gerek: g, takili: t, kalan: g - t }; };
-export const srKalan = (l) => SURUCU.reduce((t, [k]) => t + srTopla(l, k).kalan, 0);
-export function srDagit(l, k, adet) {
-  let fark = adet - srTopla(l, k).takili; const v = new Map(l.map((m) => [m, takili(m, k)]));
-  for (const m of fark > 0 ? l : [...l].reverse()) { const n = fark > 0 ? Math.min(fark, gerek(m, k) - v.get(m)) : -Math.min(-fark, v.get(m)); v.set(m, v.get(m) + n); fark -= n; }
-  return l.filter((m) => v.get(m) !== srSayi(m['montaj' + k])).map((m) => ({ id: m.id, alanlar: { ['montaj' + k]: v.get(m) } }));
-}
-// Penceredeki kutular: a makine başına adet ('' girilmedi; makinelerde farklıysa boş ve farkli), m projede montajlanan
-export const srKutu = (l, k) => { const farkli = new Set(l.map((m) => srDeger(m, k))).size > 1, t = srTopla(l, k); return { farkli, a: farkli ? '' : String(srDeger(l[0], k)), m: t.gerek ? String(t.takili) : '' }; };
-// Yazılanlar → [[makine, gidecek alanlar]]. Dokunulmayan kutu yazılmaz; montajlanan, yeni adetle birlikte denetlenir
+// Penceredeki adet: a makine başına adet ('' dokunulmadı; girilmediyse ya da makinelerde farklıysa boş)
+export const srKutu = (l, k) => { const farkli = new Set(l.map((m) => srDeger(m, k))).size > 1; return { farkli, a: farkli ? '' : String(srDeger(l[0], k)) }; };
+// Eksi (-1) / artı (1): makinelerde farklıysa ilk basış en küçük / en büyük adette eşitler
+export const srAdim = (l, k, v, yon) => { if (v === '' && srKutu(l, k).farkli) { const s = l.map((m) => srAdet([m], k)); return yon > 0 ? Math.max(...s) : Math.min(...s); } return Math.min(SURUCU_EN, Math.max(0, Number(v || 0) + yon)); };
+// Adetler → [[makine, gidecek alanlar]]. Değişmeyen adet yazılmaz; kayıttaki montaj<k> alanına dokunulmaz
 export function srYaz(l, form) {
   const g = new Map(l.map((m) => [m.id, {}]));
   for (const [k, ad] of SURUCU) {
-    const f = form[k], o = srKutu(l, k); if (!f) continue; const a = f.a.trim(), mt = f.m.trim(); if (a !== o.a) { if (a && !(/^\d{1,2}$/.test(a) && Number(a) <= SURUCU_EN)) throw new Error(`${ad}: 0 ile ${SURUCU_EN} arasında tam sayı yazın.`); for (const m of l) { const h = srHedef(m, k, a ? Number(a) : null); if ((m['surucu' + k] ?? null) !== h) g.get(m.id)['surucu' + k] = h; } }
-    if (mt === o.m) continue; const y = l.map((m) => ({ ...m, ...g.get(m.id) })), en = srTopla(y, k).gerek; if (mt && !(/^\d{1,3}$/.test(mt) && Number(mt) <= en)) throw new Error(en ? `${ad}: montajlanan en çok ${en} olabilir.` : `${ad}: önce makineye takılacak adedi yazın.`);
-    for (const x of srDagit(y, k, Number(mt || 0))) Object.assign(g.get(x.id), x.alanlar);
+    const a = form[k]; if (a == null || a === srKutu(l, k).a) continue; if (a && !(/^\d{1,2}$/.test(a) && Number(a) <= SURUCU_EN)) throw new Error(`${ad}: 0 ile ${SURUCU_EN} arasında tam sayı yazın.`);
+    for (const m of l) { const h = srHedef(m, k, a ? Number(a) : null); if ((m['surucu' + k] ?? null) !== h) g.get(m.id)['surucu' + k] = h; }
   }
   return l.map((m) => [m, g.get(m.id)]).filter(([, a]) => Object.keys(a).length);
 }
 
 /* ---- Bölüm renkleri: GURALIS Pro Mobil ile aynı değerler (ekip.css [data-b]). Liste başlığının rengi işin durumudur ---- */
-export const DURUM_RENK = { geri: 'musteri', imalatta: 'bilgi', hazir: 'iyi', bekler: 'dikkat', bosta: 'pasif', bitti: 'imalat', iptal: 'kritik', teslim: 'dosya', bekliyor: 'dikkat', tasarimda: 'bilgi', biten: 'pasif', 'sr-kalan': 'bilgi', 'sr-girilmedi': 'dikkat', 'sr-bitti': 'iyi', 'sr-yok': 'pasif' };
+export const DURUM_RENK = { geri: 'musteri', imalatta: 'bilgi', hazir: 'iyi', bekler: 'dikkat', bosta: 'pasif', bitti: 'imalat', iptal: 'kritik', teslim: 'dosya', bekliyor: 'dikkat', tasarimda: 'bilgi', biten: 'pasif' };
 
 /* ---- Makine kartında yazılan alanlar. Kimin neyi yazabildiğine merkez karar verir; buradaki liste yalnız formu çizer (test: lib/makine.js EKIP_ALANLAR ile aynı) ---- */
 export const ALAN = {

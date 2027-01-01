@@ -63,8 +63,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .cip.on{background:var(--ana);border-color:var(--ana);color:#fff}.cip.on b{color:#fff}
 /* Elektronik sürücüler (1.9.0) */
 .rz b{font:600 12px PlexM,monospace}.rz svg.i{width:13px;height:13px;stroke-width:3}.k .rz b{font-size:12px}
-.srt{display:grid;grid-template-columns:minmax(0,1fr) 72px 88px 44px;gap:8px;align-items:center}.srt>span{font-size:12.5px;font-weight:600;color:var(--iki);text-align:center}.srt>b{font-size:15px;font-weight:600;line-height:1.25}
-.srt .g{padding:9px 6px;text-align:center}.srt .g.blr{border-color:#D99A2B;background:#FFFBF0}.sre{margin-top:8px;color:#7A4A06;font-size:14px;font-weight:600;line-height:1.35}.srt .kln{background:#DDF3EA;color:#14532D}.srt .kln:active{background:#CDEBDD}
+.srt{border:1px solid #E3E7EE;border-radius:14px;overflow:hidden}.srt>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 6px 5px 14px}.srt>div+div{border-top:1px solid #EDF0F4}.srt b{font-size:15.5px;font-weight:600;line-height:1.25}
+.adt{display:flex;align-items:center;flex:none;background:#EEF1F8;border-radius:12px}.adt button{width:46px;height:44px;display:grid;place-items:center;border:0;background:none;color:#263A78;border-radius:12px;padding:0}.adt button .i{width:20px;height:20px}.adt button:active{background:#DCE3F5}.adt button:disabled{color:#A3ACBB}
+.adt output{width:46px;height:34px;display:grid;place-items:center;background:#fff;border-radius:8px;font-size:18px;font-weight:600;color:#1A1F27;box-shadow:0 1px 2px rgba(19,28,58,.08)}.adt output.sf{color:#8A94A3;font-weight:500}.adt output.blr{background:#FEF0C7;color:#7A4A06}.adt output.fr{font-size:12.5px;font-family:inherit}.sre{margin-top:8px;color:#7A4A06;font-size:14px;font-weight:600;line-height:1.35}
 .dip{margin-top:12px;text-align:center;color:var(--iki);font-size:14px}
 .dip button,.yz{border:0;background:none;color:#2C4594;font-weight:600;font-size:14.5px;min-height:44px;padding:0 8px}
 .kg{border-top:1px solid #EDF0F5}.kg:first-child{border:0}
