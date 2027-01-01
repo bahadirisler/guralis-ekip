@@ -142,7 +142,8 @@ export const eskiSecenek = (Y, l) => (l || []).filter((s) => !Y.gruplar.some((g)
 // Kutudaki yazı → merkeze gidecek değer; anlaşılmayan yazıda hata verir
 export function alanOku(a, v) {
   if (a === 'secenekler') return v; const s = String(v ?? '').trim(); if (a === 'seriNo') return s.replace(/\s+/g, '');
-  if (['dikmeBoyu', 'vidaBoyu', 'vidaSiparis', 'kapasite'].includes(a)) { if (s && !/^\d[\d.]*$/.test(s)) throw new Error(`${ALAN_AD[a]} için bir sayı yazın.`); return s ? Number(s.replace(/\./g, '')) : null; }
+  if (['dikmeBoyu', 'vidaBoyu', 'vidaSiparis', 'kapasite'].includes(a)) {   // nokta yalnız üçlü gruptaysa binlik (1.500), değilse ondalık (2030.5 → 2031); kural Pro'daki olcuSayi ile aynı
+    if (!s) return null; const n = (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) ? s.replace(/\./g, '') : s).replace(',', '.'); if (!/^\d+(\.\d+)?$/.test(n)) throw new Error(`${ALAN_AD[a]} için bir sayı yazın.`); return Math.round(Number(n)); }
   if (a === 'akuAdet') { if (s && !/^\d{1,2}$/.test(s)) throw new Error('Akü adedi 0–99 arasında olmalı.'); return s ? Number(s) : null; }
   if (a.startsWith('surucu')) { if (s && !(/^\d{1,2}$/.test(s) && Number(s) <= SURUCU_EN)) throw new Error(`${ALAN_AD[a]} 0–${SURUCU_EN} arasında olmalı.`); return s ? Number(s) : null; }
   return s;
