@@ -177,7 +177,7 @@ export const teslimli = (m) => m.durum === 'teslim' && !m.revizyon;
 export const pjBakim = (m, bugun) => isAcik(m).filter((x) => x.tur === 'bakim' && x.tarih && x.tarih <= gunEkle(bugun, 30)).sort((a, b) => a.tarih.localeCompare(b.tarih))[0] || null;
 export const pjServis = (m, bugun) => isAcik(m).filter((x) => x.tur !== 'revizyon' && !(x.tur === 'bakim' && x.tarih > bugun)), pjRev = (m) => isAcik(m).some((x) => x.tur === 'revizyon');
 export const pjUyar = (m, k, bugun) => (k === 'servis' ? pjServis(m, bugun).length > 0 : k === 'bakim' ? !!pjBakim(m, bugun) : k === 'rev' ? pjRev(m) : true);
-export const pjSirala = (l) => l.slice().sort((a, b) => (b.teslimEdildi || '').localeCompare(a.teslimEdildi || '') || seriKarsi(b.seriNo, a.seriNo));
+export const pjSirala = (l) => l.slice().sort((a, b) => !!b.yeni - !!a.yeni || (b.teslimEdildi || '').localeCompare(a.teslimEdildi || '') || seriKarsi(b.seriNo, a.seriNo));
 
 /* ---- Fotoğraf (1.12.0): türü dosyanın adında yazar; klasöre bakan da ne olduğunu anlar. “Elektronik” kart fotoğrafları klasörüne gider (Pro lib/proje-arsiv.js) ---- */
 export const FOTO_TUR = ['Atölye', 'Sevk öncesi', 'Plaka', 'Yerinde', 'Elektronik'];
@@ -202,5 +202,13 @@ export function svBindir(isler, bek, kisi) {
   const l = (isler || []).map((x) => ({ ...x })); for (const b of bek || []) { if (b.t !== 'is') continue; let x = l.find((y) => y.id === b.isId); if (!x) { if (!b.yeni) continue; l.unshift(x = { id: b.isId, acan: kisi, yapan: kisi, yetki: 'tam', dosyalar: [], ekAdet: 0 }); } Object.assign(x, b.alanlar, { bek: b }); }
   return l;
 }
-// Sırada ilk gidecek: reddedilen kaydın fotoğrafı ve imzası kaydı beklemeden gitmez
-export const sirada = (bek) => bek.find((x) => !x.hata && !(x.t === 'is-ek' && bek.some((y) => y.t === 'is' && y.isId === x.isId && y.hata)));
+/* ---- Kaydı olmayan makine (1.14.0; GURALIS Pro lib/makine.js yeniDenetle, yeniAd, yeniNot ile EŞ; test karşılaştırır) ---- */
+export const seriSade = (s) => String(s || '').replace(/\s+/g, '').toLocaleUpperCase('tr');
+export const mkAlan = (f) => ({ seriNo: String(f.seriNo || '').replace(/\s+/g, ''), ...Object.fromEntries(['firma', 'tip', 'yer'].map((a) => [a, String(f[a] || '').replace(/\s+/g, ' ').trim()])) });
+export const mkEksik = (f) => (!svMetin(f.firma) ? 'Firma adını yazın.' : svMetin(f.seriNo) && !/^[\p{L}\p{N}./-]+$/u.test(mkAlan(f).seriNo) ? 'Seri no yalnız harf, rakam, tire, nokta ve eğik çizgi içerebilir.' : '');
+// Sırada bekleyen makine, merkez alana kadar telefonda böyle görünür
+export const mkGecici = (x) => ({ id: x.id, ad: x.alanlar.tip ? x.alanlar.tip + ' lift' : 'Makine', firma: x.alanlar.firma, proje: '', tip: x.alanlar.tip, seriNo: x.alanlar.seriNo, not: x.alanlar.yer ? 'Bulunduğu yer: ' + x.alanlar.yer : '', durum: 'teslim', eskiKayit: true, secenekler: [], dosyalar: [], isler: [], degisiklik: [], bekleyen: [], isOzet: { acik: 0, sonServis: '' }, hesap: {}, yeni: { durum: 'telefonda', kisi: x.kisi, zaman: new Date(x.zaman).toISOString(), alanlar: x.alanlar, benim: true } });
+// Yazılan numara nerede? → { m: kayıtlı makine } | { a: eski arşivde bekleyen } | {}
+export function seriNerede(seri, makineler, arsivde, haric) { const s = seriSade(seri); if (!s) return {}; const m = makineler.find((x) => x.id !== haric && !x.revizyon && seriSade(x.seriNo) === s); if (m) return { m }; const a = (arsivde || []).find((x) => seriSade(x.seri) === s); return a ? { a } : {}; }
+// Sırada ilk gidecek: reddedilen kaydın fotoğrafı ve imzası kaydı, reddedilen makinenin kaydı ve fotoğrafı makineyi beklemeden gitmez
+export const sirada = (bek) => bek.find((x) => !x.hata && !(x.t !== 'yeni' && bek.some((y) => y.t === 'yeni' && y.id === x.id && y.hata)) && !(x.t === 'is-ek' && bek.some((y) => y.t === 'is' && y.isId === x.isId && y.hata)));
