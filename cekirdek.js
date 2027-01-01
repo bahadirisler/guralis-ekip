@@ -190,3 +190,17 @@ export function klasorAyir(dosyalar, ekler) {
   const v = new Set((ekler || []).map((x) => kucuk(x.ad))), l = (dosyalar || []).filter((x) => !v.has(kucuk(x.ad)) && !v.has(kucuk(x.ad.replace(/ \(\d+\)(\.\w+)$/, '$1')))), resim = (x) => /\.(jpe?g|png|webp)$/i.test(x.ad);
   return { foto: l.filter(resim), belge: l.filter((x) => !resim(x)) };
 }
+
+/* ---- Servis kaydı (1.13.0; yol haritası adım 4). Kural merkezde ve bilgisayardaki Ekip'te aynıdır (Pro lib/makine.js isDenetle, isYetki); burada yalnız gösterilir ---- */
+export const SV_TUR = [['ariza', 'Arıza'], ['bakim', 'Bakım'], ['kurulum', 'Kurulum'], ['diger', 'Diğer']], SV_DURUM = [['bitti', 'Çözüldü'], ['yapiliyor', 'Devam ediyor']], SV_ALAN = ['tur', 'tarih', 'aciklama', 'yapilan', 'parcalar', 'durum'], SV_IMZALI = ['tur', 'tarih', 'aciklama', 'yapilan', 'parcalar'];
+const svMetin = (v) => String(v || '').trim();
+// Formda kayda göre değişenler (yeni kayıtta hepsi). x: kayıt | null
+export const svFark = (x, f) => Object.fromEntries(SV_ALAN.filter((a) => (!x ? svMetin(f[a]) || ['tur', 'tarih', 'aciklama', 'durum'].includes(a) : svMetin(f[a]) !== svMetin(x[a]))).map((a) => [a, svMetin(f[a])]));
+export const svEksik = (f, bugun) => (!f.tur ? 'Servis türünü seçin.' : !f.tarih ? 'Servis tarihini yazın.' : bugun && f.tarih > bugun ? 'Servis tarihi bugünden ileri olamaz.' : !svMetin(f.aciklama) ? 'Sorunu ya da talebi yazın.' : !f.durum ? 'Durumu seçin: çözüldü mü, devam ediyor mu?' : '');
+// Gönderilmeyi bekleyen kayıtlar listedekilerin üstüne konur. bek: sıradaki { t: 'is', isId, yeni, alanlar }
+export function svBindir(isler, bek, kisi) {
+  const l = (isler || []).map((x) => ({ ...x })); for (const b of bek || []) { if (b.t !== 'is') continue; let x = l.find((y) => y.id === b.isId); if (!x) { if (!b.yeni) continue; l.unshift(x = { id: b.isId, acan: kisi, yapan: kisi, yetki: 'tam', dosyalar: [], ekAdet: 0 }); } Object.assign(x, b.alanlar, { bek: b }); }
+  return l;
+}
+// Sırada ilk gidecek: reddedilen kaydın fotoğrafı ve imzası kaydı beklemeden gitmez
+export const sirada = (bek) => bek.find((x) => !x.hata && !(x.t === 'is-ek' && bek.some((y) => y.t === 'is' && y.isId === x.isId && y.hata)));

@@ -213,3 +213,7 @@ textarea.g{min-height:84px;resize:vertical}
 .klb{margin:10px 0}
 .k .sn.bos1{font-size:15px;color:var(--iki)}
 .sayac#pjs{width:100%}#pjs button{flex:1;flex-direction:column;gap:3px;min-height:56px;padding:5px 2px}#pjs span{font-size:12.5px}
+/* servis kaydı (1.13.0) */
+.svg{display:grid;gap:14px}.sve{display:block;font-size:13.5px;font-weight:600;color:#344054;margin-bottom:6px}.sve i{font-style:normal;font-weight:400;color:var(--iki)}
+.svi{display:flex;align-items:center;gap:12px}.svi img{flex:none;width:132px;height:64px;object-fit:contain;border:1px solid var(--cizgi);border-radius:10px;background:#fff}.svi b,.svi span{display:block}.uyr2{margin-top:8px;font-size:14px;color:#8A4B06;font-weight:600}
+.svt{display:block;width:100%;height:190px;border:1px dashed #9DB0E4;border-radius:12px;background:#fff;touch-action:none}.svo{padding:10px 12px;border-radius:12px;background:#F4F5F8;font-size:14px;max-height:150px;overflow-y:auto}.svo p{margin-top:4px;white-space:pre-line;overflow-wrap:anywhere}
