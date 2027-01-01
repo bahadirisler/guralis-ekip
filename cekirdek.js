@@ -121,7 +121,7 @@ export const ALAN = {
   ...Object.fromEntries(SURUCU.map(([k, ad]) => ['surucu' + k, { ad: ad + ' adedi', sayi: 1 }])),
 };
 // Geçmiş satırlarındaki alan adları (lib/makine.js ALAN_AD ile aynı)
-export const ALAN_AD = { ad: 'Makine adı', seriNo: 'Seri no', tip: 'Tip', aparat: 'Aparat', secenekler: 'Seçenekler', dikmeBoyu: 'Dikme boyu', vidaBoyu: 'Vida boyu', vidaSiparis: 'Vida siparişi', kapasite: 'Kapasite', mekik: 'Mekik', teker: 'Teker', tasarimNo: 'Tasarım no', isTuru: 'İş türü', nakliye: 'Nakliye', not: 'Not', planTeslim: 'Planlanan teslim', siparisTarih: 'Sipariş tarihi', aku: 'Akü', akuAdet: 'Akü adedi', akuNot: 'Akü notu', sarj: 'Şarj cihazı', sarjTip: 'Şarj cihazı tipi', ...Object.fromEntries(SURUCU.flatMap(([k, ad]) => [['surucu' + k, ad + ' adedi'], ['montaj' + k, ad + ' montajı']])) };
+export const ALAN_AD = { ad: 'Makine adı', seriNo: 'Seri no', tip: 'Tip', aparat: 'Aparat', secenekler: 'Seçenekler', dikmeBoyu: 'Dikme boyu', vidaBoyu: 'Vida boyu', vidaSiparis: 'Vida siparişi', kapasite: 'Kapasite', mekik: 'Mekik', teker: 'Teker', tasarimNo: 'Tasarım no', isTuru: 'İş türü', nakliye: 'Nakliye', bakimAy: 'Bakım aralığı', not: 'Not', planTeslim: 'Planlanan teslim', siparisTarih: 'Sipariş tarihi', aku: 'Akü', akuAdet: 'Akü adedi', akuNot: 'Akü notu', sarj: 'Şarj cihazı', sarjTip: 'Şarj cihazı tipi', ...Object.fromEntries(SURUCU.flatMap(([k, ad]) => [['surucu' + k, ad + ' adedi'], ['montaj' + k, ad + ' montajı']])) };
 export const IS_TUR = { revizyon: 'Revizyon', ariza: 'Arıza', bakim: 'Bakım', kurulum: 'Kurulum / eğitim', diger: 'Diğer' };
 /* Lift ve aparat seçenekleri (1.4.0): hangi tipte ve aparatta hangi seçimin olduğu merkezden gelir (ayar.yapi); burada yalnız ona göre süzülür (test: lib/makine.js yapiGruplari ile aynı) */
 const yapiSatir = (l, ad) => (l || []).find((x) => x.ad === ad) || {}, grupta = (g, et) => !!et && g.s.some((x) => x[1] === et);
@@ -174,7 +174,16 @@ export const uzanti = (ad) => (/\.([a-z0-9]{1,6})$/i.exec(ad || '') || ['', ''])
 /* ---- Projeler (1.12.0; yol haritası adım 3): teslim edilmiş makineler. Kural bilgisayardakiyle aynı (Pro public/proje-liste.js ProjeListe; test karşılaştırır) ---- */
 const gunEkle = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), isAcik = (m) => (m.isler || []).filter((x) => x.durum !== 'bitti');
 export const teslimli = (m) => m.durum === 'teslim' && !m.revizyon;
-export const pjBakim = (m, bugun) => isAcik(m).filter((x) => x.tur === 'bakim' && x.tarih && x.tarih <= gunEkle(bugun, 30)).sort((a, b) => a.tarih.localeCompare(b.tarih))[0] || null;
+// Sıradaki bakım: açık bakım kaydı, yoksa bakım aralığından hesaplanan gün (1.15.0) → { tarih, kayit: kaydın kimliği | '' } | null
+export const pjPlanli = (m) => { const k = isAcik(m).filter((x) => x.tur === 'bakim' && x.tarih).sort((a, b) => a.tarih.localeCompare(b.tarih))[0], p = m.bakimPlan; return k ? { tarih: k.tarih, kayit: k.id || '-' } : p && p.sonraki && !pjRev(m) ? { tarih: p.sonraki, kayit: '' } : null; };
+export const pjBakim = (m, bugun) => { const b = pjPlanli(m); return b && b.tarih <= gunEkle(bugun, 30) ? b : null; };
+// Bakım takvimi: aya göre, günü geçenler başta → [{ k, ad, s: [{ m, b }] }]
+const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], ayAd = (k) => (k === '0' ? 'Günü geçen' : k === '9' ? 'Daha sonra' : AYLAR[+k.slice(5) - 1] + ' ' + k.slice(0, 4));
+export function pjTakvim(l, bugun) {
+  const g = new Map(), son = gunEkle(bugun, 365).slice(0, 7); for (const x of l.map((m) => ({ m, b: pjPlanli(m) })).filter((x) => x.b).sort((a, b) => a.b.tarih.localeCompare(b.b.tarih) || seriKarsi(a.m.seriNo, b.m.seriNo))) { const k = x.b.tarih < bugun ? '0' : x.b.tarih.slice(0, 7) > son ? '9' : x.b.tarih.slice(0, 7); if (!g.has(k)) g.set(k, []); g.get(k).push(x); } return [...g].map(([k, s]) => ({ k, ad: ayAd(k), s }));
+}
+// Makinedeki QR etiketinin adresi: …#sn=<seri no> (1.15.0; Pro lib/etiket.js)
+export const qrSeri = (hash) => { const m = /^#sn=([^&]{1,120})$/.exec(hash || ''); if (!m) return ''; try { const s = decodeURIComponent(m[1]).trim(); return s.length <= 40 && !/[\u0000-\u001f<>]/.test(s) ? s : ''; } catch { return ''; } };
 export const pjServis = (m, bugun) => isAcik(m).filter((x) => x.tur !== 'revizyon' && !(x.tur === 'bakim' && x.tarih > bugun)), pjRev = (m) => isAcik(m).some((x) => x.tur === 'revizyon');
 export const pjUyar = (m, k, bugun) => (k === 'servis' ? pjServis(m, bugun).length > 0 : k === 'bakim' ? !!pjBakim(m, bugun) : k === 'rev' ? pjRev(m) : true);
 export const pjSirala = (l) => l.slice().sort((a, b) => !!b.yeni - !!a.yeni || (b.teslimEdildi || '').localeCompare(a.teslimEdildi || '') || seriKarsi(b.seriNo, a.seriNo));

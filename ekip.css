@@ -181,6 +181,7 @@ textarea.g{min-height:84px;resize:vertical}
 .yp h3{font-size:19px;font-weight:700;margin-bottom:4px}
 .yp .ici{display:grid;gap:14px;margin:12px 0 16px}
 .hata{background:#FCE4DC;color:#8A2A0C;border-radius:12px;padding:11px 13px;font-size:14.5px}
+.bilgi-kutu{background:#E3EEF9;color:#1D4E89;border-radius:12px;padding:11px 13px;font-size:14.5px;line-height:1.5}.bilgi-kutu a{color:inherit;font-weight:600}
 .bilgi{background:#E3EEF9;color:#1D4E89;border-radius:12px;padding:11px 13px;font-size:14.5px}
 .serit{margin-top:12px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 #bildirim{position:fixed;left:14px;right:14px;bottom:calc(var(--sb) + 86px);z-index:30;display:grid;gap:8px;justify-items:center;pointer-events:none}
