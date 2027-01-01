@@ -30,7 +30,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .ust-ik{width:40px;height:40px;border-radius:12px;background:var(--bz);color:var(--by);display:grid;place-items:center;flex:none}
 .ust-ad{flex:1;min-width:0}
 .ust .satir{display:flex;align-items:center;gap:10px;min-height:44px}
-.ust .logo{height:15px;width:auto;opacity:.92}
+.marka{display:flex;align-items:center;gap:10px;min-width:0}.marka .logo{flex:0 1 158px;width:158px;min-width:104px;height:auto}
+.marka-ad{flex:none;padding:3px 8px;border-radius:7px;background:#fff;color:#1F2A55;font-size:12px;font-weight:700;letter-spacing:.8px;line-height:1.2}
+.marka-sat{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-left:2px;margin-bottom:4px}
 .ust h1{font-size:19px;font-weight:700;line-height:1.2}
 .ust .alt{color:#C9D3F0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .yuv{width:44px;height:44px;border:0;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
@@ -188,7 +190,7 @@ textarea.g{min-height:84px;resize:vertical}
 #bildirim .kr{background:#8A2A0C}
 .bos{text-align:center;color:#475467;padding:28px 18px;background:#fff;border-radius:16px;margin-top:10px}
 .giris{min-height:100dvh;background:var(--ust);color:#fff;padding:calc(var(--sa) + 48px) 20px calc(var(--sb) + 28px);display:flex;flex-direction:column;gap:22px}
-.giris .logo{height:34px;align-self:flex-start}
+.giris .logo{flex-basis:200px;width:200px}.giris .marka-ad{font-size:15px;padding:4px 10px;border-radius:9px}
 .giris h1{font-size:26px;font-weight:700}
 .giris .p{color:var(--yazi);border-radius:22px;padding:20px 16px;display:grid;gap:14px;overflow:visible}
 #yaprak.bak{background:#131C3A;flex-direction:column;align-items:stretch;color:#fff}
