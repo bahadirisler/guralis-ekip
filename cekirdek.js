@@ -44,10 +44,9 @@ export const isYazi = (s) => [s.musteri, s.proje, s.no, s.teklifNo, s.siparisNo,
 export const ACILIR = { pdf: 1, jpg: 1, jpeg: 1, png: 1, webp: 1, txt: 1, csv: 1 };
 
 /* ---- İmalat listesinin süzgeçleri ve proje satırları (1.6.0: aynı siparişin eş makineleri tek satır, tek kart): bilgisayardaki Ekip ile aynı (GURALIS Pro ekip/public/ekip.js; test karşılaştırır) ---- */
-export const IM_DURUM = [['', 'Teslim edilmeyenler'], ['bitmeyen', 'İmalatı bitmeyenler'], ['baslanmadi', 'Başlanmadı'], ['imalatta', 'İmalatta'], ['biten', 'İmalatı bitenler'], ['bitti', 'Bitti, teslim bekliyor'], ['teslim', 'Teslim edildi'], ['tasarimda', 'Tasarımda olanlar'], ['hepsi', 'Tüm makineler']];
-export const TESLIMLI = ['biten', 'teslim', 'hepsi'];   // teslim edilenleri de isteyen seçimler
+export const IM_DURUM = [['', 'Teslim edilmeyenler'], ['bitmeyen', 'İmalatı bitmeyenler'], ['baslanmadi', 'Başlanmadı'], ['imalatta', 'İmalatta'], ['bitti', 'Bitti, teslim bekliyor'], ['tasarimda', 'Tasarımda olanlar'], ['hepsi', 'Tüm makineler']];
 const bittiMi = (m) => m.durum === 'bitti' || m.durum === 'teslim';
-export const durumUyar = (m, k) => (k === 'hepsi' ? true : k === 'tasarimda' ? tasarimda(m) : tasarimda(m) ? false : k === '' ? m.durum !== 'teslim' : k === 'bitmeyen' ? !bittiMi(m) : k === 'biten' ? bittiMi(m) : m.durum === k);
+export const durumUyar = (m, k) => (k === 'hepsi' ? true : k === 'tasarimda' ? tasarimda(m) : tasarimda(m) ? false : k === '' ? m.durum !== 'teslim' : k === 'bitmeyen' ? !bittiMi(m) : m.durum === k);
 export const yaklasan = (m) => !tasarimda(m) && !!m.hesap && m.hesap.teslimKalan != null && m.hesap.teslimKalan <= 14;
 export const servisAcik = (m) => (m.isOzet || {}).acik > 0;
 const kucuk = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr'), SAYAC = /\s*\(\s*(\d+)\s*\/\s*(\d+)\s*\)\s*$/;
@@ -171,3 +170,23 @@ export const seriler = (ilk, n) => { const r = /^(\d{3})(\d{2,})$/.exec(ilk || '
 export const EK_UZANTI = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'pdf', 'docx', 'xlsx', 'dwg', 'dxf', 'step', 'stp', 'zip'], EK_SINIR = 10 * 1024 * 1024;
 export const boyutYaz = (n) => (!n ? '' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB');
 export const uzanti = (ad) => (/\.([a-z0-9]{1,6})$/i.exec(ad || '') || ['', ''])[1].toLowerCase();
+
+/* ---- Projeler (1.12.0; yol haritası adım 3): teslim edilmiş makineler. Kural bilgisayardakiyle aynı (Pro public/proje-liste.js ProjeListe; test karşılaştırır) ---- */
+const gunEkle = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), isAcik = (m) => (m.isler || []).filter((x) => x.durum !== 'bitti');
+export const teslimli = (m) => m.durum === 'teslim' && !m.revizyon;
+export const pjBakim = (m, bugun) => isAcik(m).filter((x) => x.tur === 'bakim' && x.tarih && x.tarih <= gunEkle(bugun, 30)).sort((a, b) => a.tarih.localeCompare(b.tarih))[0] || null;
+export const pjServis = (m, bugun) => isAcik(m).filter((x) => x.tur !== 'revizyon' && !(x.tur === 'bakim' && x.tarih > bugun)), pjRev = (m) => isAcik(m).some((x) => x.tur === 'revizyon');
+export const pjUyar = (m, k, bugun) => (k === 'servis' ? pjServis(m, bugun).length > 0 : k === 'bakim' ? !!pjBakim(m, bugun) : k === 'rev' ? pjRev(m) : true);
+export const pjSirala = (l) => l.slice().sort((a, b) => (b.teslimEdildi || '').localeCompare(a.teslimEdildi || '') || seriKarsi(b.seriNo, a.seriNo));
+
+/* ---- Fotoğraf (1.12.0): türü dosyanın adında yazar; klasöre bakan da ne olduğunu anlar. “Elektronik” kart fotoğrafları klasörüne gider (Pro lib/proje-arsiv.js) ---- */
+export const FOTO_TUR = ['Atölye', 'Sevk öncesi', 'Plaka', 'Yerinde', 'Elektronik'];
+export const fotoTurler = (m) => FOTO_TUR.filter((t) => t !== (m.durum === 'teslim' ? 'Atölye' : 'Yerinde')), fotoTurIlk = (m) => (m.durum === 'teslim' ? 'Yerinde' : m.durum === 'bitti' ? 'Sevk öncesi' : 'Atölye');
+export const fotoYeri = (m, tur) => (!m.seriNo ? '' : [m.firma, m.seriNo, tur === 'Elektronik' ? 'Kart fotoğrafları' : 'Fotoğraflar'].filter(Boolean).join(' › '));
+// Aynı anda seçilenler numaralanır; saniye de yazar ki yanıtı kaybolan gönderim adından tanınsın
+export const fotoAd = (tur, d, i = 0, n = 1) => `${tur} ${iki(d.getDate())}.${iki(d.getMonth() + 1)}.${d.getFullYear()} ${iki(d.getHours())}.${iki(d.getMinutes())}.${iki(d.getSeconds())}${n > 1 ? '-' + (i + 1) : ''}.jpg`;
+// Klasördeki dosyalardan, makinenin ekleri arasında zaten görünenler çıkar ("ad (2).jpg" aynı adın kopyasıdır). → { foto, belge }
+export function klasorAyir(dosyalar, ekler) {
+  const v = new Set((ekler || []).map((x) => kucuk(x.ad))), l = (dosyalar || []).filter((x) => !v.has(kucuk(x.ad)) && !v.has(kucuk(x.ad.replace(/ \(\d+\)(\.\w+)$/, '$1')))), resim = (x) => /\.(jpe?g|png|webp)$/i.test(x.ad);
+  return { foto: l.filter(resim), belge: l.filter((x) => !resim(x)) };
+}
