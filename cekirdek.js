@@ -87,7 +87,6 @@ export function noOzet(l) { const s = [...new Set(l.map((x) => String(x || '').t
 /* ---- İmalat › Elektronik sürücüler (1.9.0; kullanıcı istedi 2026-12-31). Kart başına surucu<k> = makineye gereken adet, montaj<k> = montajlanan.
    Kural bilgisayardakiyle aynı (Pro public/makine-secenek.js SurucuKart; test karşılaştırır) ---- */
 export const SURUCU = [['LF', '30LF'], ['ASF', '30ASF'], ['ADF', '30ADF'], ['YF', '30YF'], ['Nes', 'NES yazılım kartı'], ['Curtis', 'Curtis']], SURUCU_EN = 20;
-export const SR_BOLUM = [['kalan', 'Montajlanacak'], ['girilmedi', 'Kart bilgisi eksik'], ['bitti', 'Montajı bitti'], ['yok', 'Sürücü takılmayacak']];
 /* Adet yazılmadıysa merkezin hesabından gelir (1.9.1): m.surucuKural = { adet: { kart: n }, eksik: [{ k: [kart], y: neden }] }. Kuralın kendisi burada yazmaz */
 const srKural = (m, k) => ((m.surucuKural || {}).adet || {})[k], srYazili = (m) => SURUCU.some(([k]) => m['surucu' + k] != null);
 export const srDeger = (m, k) => m['surucu' + k] ?? srKural(m, k) ?? '';
@@ -100,7 +99,6 @@ const srSayi = (v) => (Number.isFinite(v) ? v : 0), gerek = (m, k) => srSayi(srD
 export const srSayilir = (m) => !m.tasarimBekler && (m.durum === 'baslanmadi' || m.durum === 'imalatta');
 export const srTopla = (l, k) => { const g = l.reduce((t, m) => t + gerek(m, k), 0), t = l.reduce((s, m) => s + takili(m, k), 0); return { gerek: g, takili: t, kalan: g - t }; };
 export const srKalan = (l) => SURUCU.reduce((t, [k]) => t + srTopla(l, k).kalan, 0);
-export const srYeri = (l, k) => { if (k) { const t = srTopla(l, k); return t.kalan ? 'kalan' : t.gerek ? 'bitti' : ''; } return srKalan(l) ? 'kalan' : srEksik(l).length ? 'girilmedi' : SURUCU.some(([a]) => srTopla(l, a).gerek) ? 'bitti' : 'yok'; };
 export function srDagit(l, k, adet) {
   let fark = adet - srTopla(l, k).takili; const v = new Map(l.map((m) => [m, takili(m, k)]));
   for (const m of fark > 0 ? l : [...l].reverse()) { const n = fark > 0 ? Math.min(fark, gerek(m, k) - v.get(m)) : -Math.min(-fark, v.get(m)); v.set(m, v.get(m) + n); fark -= n; }
